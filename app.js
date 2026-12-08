@@ -7,12 +7,12 @@
   };
 
   const BG_THEMES = {
-    azul:      { top: "#102038", mid: "#0b1526", bot: "#070d17", accent: "#4da3ff", border: "rgba(116, 185, 255, 0.42)" },
-    sakura:    { top: "#36152b", mid: "#1f0c1a", bot: "#11060e", accent: "#f472b6", border: "rgba(244, 114, 182, 0.42)" },
-    morado:    { top: "#241442", mid: "#150c29", bot: "#0b0617", accent: "#a78bfa", border: "rgba(167, 139, 250, 0.42)" },
-    esmeralda: { top: "#0d3024", mid: "#081f17", bot: "#04110c", accent: "#34d399", border: "rgba(52, 211, 153, 0.42)" },
-    atardecer: { top: "#381c12", mid: "#21100a", bot: "#120805", accent: "#fb923c", border: "rgba(251, 146, 60, 0.42)" },
-    amoled:    { top: "#14161c", mid: "#090a0d", bot: "#000000", accent: "#94a3b8", border: "rgba(148, 163, 184, 0.35)" }
+    azul:      { top: "#10284d", mid: "#0b1830", bot: "#070d17", accent: "#4da3ff", aura: "rgba(77, 163, 255, 0.36)", border: "rgba(116, 185, 255, 0.42)" },
+    sakura:    { top: "#4a1939", mid: "#290e22", bot: "#11060e", accent: "#f472b6", aura: "rgba(244, 114, 182, 0.38)", border: "rgba(244, 114, 182, 0.42)" },
+    morado:    { top: "#31195c", mid: "#1b0e36", bot: "#0b0617", accent: "#a78bfa", aura: "rgba(167, 139, 250, 0.38)", border: "rgba(167, 139, 250, 0.42)" },
+    esmeralda: { top: "#0f4030", mid: "#09261d", bot: "#04110c", accent: "#34d399", aura: "rgba(52, 211, 153, 0.35)", border: "rgba(52, 211, 153, 0.42)" },
+    atardecer: { top: "#4d2314", mid: "#2b130b", bot: "#120805", accent: "#fb923c", aura: "rgba(251, 146, 60, 0.36)", border: "rgba(251, 146, 60, 0.42)" },
+    amoled:    { top: "#181b24", mid: "#0a0c10", bot: "#000000", accent: "#94a3b8", aura: "rgba(148, 163, 184, 0.22)", border: "rgba(148, 163, 184, 0.35)" }
   };
 
   const AURA_POR_EMOCION = {
@@ -103,6 +103,7 @@
 
   let activeAgentId = "miku_default";
   let activeSprites = {};
+  let tieneFondoImagen = false;
   let estadoActual = "neutral";
   let estadoObjetivo = "neutral";
   let textoObjetivo = "";
@@ -163,39 +164,56 @@
 
   // === TEMA DE COLOR Y PREVISUALIZACIÓN ===
   function aplicarTemaFondo(themeKey) {
-    const t = BG_THEMES[themeKey] || BG_THEMES.azul;
+    const key = BG_THEMES[themeKey] ? themeKey : "azul";
+    const t = BG_THEMES[key];
+
     document.documentElement.style.setProperty("--bg-top", t.top);
     document.documentElement.style.setProperty("--bg-mid", t.mid);
     document.documentElement.style.setProperty("--bg-bot", t.bot);
     document.documentElement.style.setProperty("--accent", t.accent);
+    document.documentElement.style.setProperty("--aura-color", t.aura);
     document.documentElement.style.setProperty("--panel-border", t.border);
 
+    if (!tieneFondoImagen) {
+      bgLayerEl.style.backgroundImage = `radial-gradient(circle at 50% 34%, ${t.aura} 0%, transparent 56%), linear-gradient(180deg, ${t.top} 0%, ${t.mid} 55%, ${t.bot} 100%)`;
+      bgLayerEl.classList.remove("has-custom-bg");
+      bgGridEl.style.display = "block";
+    }
+
     document.querySelectorAll(".swatch").forEach(btn => {
-      btn.classList.toggle("active", btn.dataset.theme === (themeKey || "azul"));
+      btn.classList.toggle("active", btn.dataset.theme === key);
     });
   }
 
   function actualizarPrevisualizacion() {
     const emo = emoSelectEl.value || "neutral";
-    previewImgEl.src = activeSprites[emo] || activeSprites.neutral || DEFAULT_SPRITES.neutral;
+    const ruta = activeSprites[emo] || activeSprites.neutral || DEFAULT_SPRITES[emo] || DEFAULT_SPRITES.neutral;
+    previewImgEl.src = ruta;
     previewLabelEl.textContent = emoSelectEl.options[emoSelectEl.selectedIndex]?.text || emo;
   }
+
+  previewImgEl.onerror = function () {
+    const fallback = activeSprites.neutral || DEFAULT_SPRITES.neutral;
+    if (previewImgEl.getAttribute("src") !== fallback) {
+      previewImgEl.src = fallback;
+    }
+  };
 
   async function cargarVisualesAgente() {
     const ag = getActiveAgent();
     nameBadgeEl.textContent = ag.name;
     inputEl.placeholder = "Escríbele a " + ag.name + "...";
-    aplicarTemaFondo(ag.bgTheme || "azul");
 
     const bgData = await dbGet(ag.id + "_bg");
     if (bgData) {
+      tieneFondoImagen = true;
       bgLayerEl.style.backgroundImage = `url(${bgData})`;
       bgLayerEl.classList.add("has-custom-bg");
       bgGridEl.style.display = "none";
+      aplicarTemaFondo(ag.bgTheme || "azul");
     } else {
-      bgLayerEl.style.backgroundImage = "";
-      bgLayerEl.classList.remove("has-custom-bg");
-      bgGridEl.style.display = "block";
+      tieneFondoImagen = false;
+      aplicarTemaFondo(ag.bgTheme || "azul");
     }
 
     activeSprites = {};
@@ -294,7 +312,10 @@
   }
 
   function aplicarAuraYAnimacion(estado) {
-    document.documentElement.style.setProperty("--aura-color", AURA_POR_EMOCION[estado] || AURA_POR_EMOCION.neutral);
+    const ag = getActiveAgent();
+    const temaAura = (BG_THEMES[ag.bgTheme] || BG_THEMES.azul).aura;
+    const aura = (estado === "neutral") ? temaAura : (AURA_POR_EMOCION[estado] || temaAura);
+    document.documentElement.style.setProperty("--aura-color", aura);
     wrapEl.classList.remove("anim-feliz", "anim-alegre", "anim-sorpresa", "anim-verguenza", "anim-enamorada", "anim-enojada", "anim-triste");
     if (["feliz", "alegre", "sorpresa", "verguenza", "enamorada", "enojada", "triste"].includes(estado)) {
       wrapEl.classList.add("anim-" + estado);
@@ -592,23 +613,28 @@
       document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
       btn.classList.add("active");
       document.getElementById(btn.dataset.tab).classList.add("active");
+      if (btn.dataset.tab === "tab-personalizar") {
+        actualizarPrevisualizacion();
+      }
     });
   });
 
-  // Selector de colores nativos
-  document.querySelectorAll(".swatch").forEach(btn => {
-    btn.addEventListener("click", async () => {
-      const theme = btn.dataset.theme;
-      const ag = getActiveAgent();
-      ag.bgTheme = theme;
-      guardarAgentes();
-      await dbDelete(ag.id + "_bg");
-      await cargarVisualesAgente();
-    });
+  // Selector de colores nativos (aplicación inmediata)
+  document.getElementById("color-swatches").addEventListener("click", (e) => {
+    const btn = e.target.closest(".swatch");
+    if (!btn) return;
+    const theme = btn.dataset.theme;
+    const ag = getActiveAgent();
+    ag.bgTheme = theme;
+    tieneFondoImagen = false;
+    guardarAgentes();
+    aplicarTemaFondo(theme);
+    dbDelete(ag.id + "_bg");
   });
 
-  // Previsualización al cambiar emoción
+  // Previsualización inmediata al cambiar el selector de emoción
   emoSelectEl.addEventListener("change", actualizarPrevisualizacion);
+  emoSelectEl.addEventListener("input", actualizarPrevisualizacion);
 
   document.getElementById("btn-new-agent").addEventListener("click", async () => {
     const nombre = prompt("Nombre del nuevo agente (ej. Alya, Jarvis):");
@@ -651,8 +677,9 @@
   });
 
   document.getElementById("btn-reset-bg").addEventListener("click", async () => {
+    tieneFondoImagen = false;
     await dbDelete(getActiveAgent().id + "_bg");
-    await cargarVisualesAgente();
+    aplicarTemaFondo(getActiveAgent().bgTheme || "azul");
   });
 
   document.getElementById("upload-sprite").addEventListener("change", async (e) => {
@@ -663,6 +690,7 @@
     await dbSet(getActiveAgent().id + "_sprite_" + emo, dataUrl);
     await cargarVisualesAgente();
     ponerSprite(emo);
+    actualizarPrevisualizacion();
     e.target.value = "";
   });
 
@@ -774,4 +802,5 @@
     }
   })();
 })();
+
  
