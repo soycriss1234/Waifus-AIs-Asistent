@@ -1,0 +1,729 @@
+(function () {
+  const DEFAULT_SPRITES = {
+    neutral: "neutral.png", hablando: "hablando.png", parpadeo: "parpadeo.png",
+    alegre: "alegre.png", feliz: "feliz.png", enamorada: "enamorada.png",
+    verguenza: "vergüenza.png", pensando: "pensando.png", sorpresa: "sorpresa.png",
+    triste: "triste.png", enojada: "enojada.png"
+  };
+
+  const AURA_POR_EMOCION = {
+    neutral: "rgba(77, 163, 255, 0.32)", hablando: "rgba(77, 163, 255, 0.36)",
+    alegre: "rgba(56, 189, 248, 0.38)", feliz: "rgba(250, 204, 21, 0.28)",
+    enamorada: "rgba(244, 114, 182, 0.38)", verguenza: "rgba(251, 113, 133, 0.34)",
+    pensando: "rgba(129, 140, 248, 0.32)", sorpresa: "rgba(96, 165, 250, 0.42)",
+    triste: "rgba(59, 130, 246, 0.22)", enojada: "rgba(239, 68, 68, 0.32)"
+  };
+
+  const PROVIDER_DEFAULTS = {
+    gemini: { model: "gemini-2.5-flash", endpoint: "" },
+    openai: { model: "gpt-4o-mini", endpoint: "https://api.openai.com/v1/chat/completions" },
+    groq: { model: "llama-3.3-70b-versatile", endpoint: "https://api.groq.com/openai/v1/chat/completions" },
+    openrouter: { model: "google/gemini-2.0-flash-001", endpoint: "https://openrouter.ai/api/v1/chat/completions" },
+    deepseek: { model: "deepseek-chat", endpoint: "https://api.deepseek.com/chat/completions" },
+    custom: { model: "local-model", endpoint: "http://localhost:11434/v1/chat/completions" }
+  };
+
+  const REGLA_EMOCIONES = "\n\nREGLA OBLIGATORIA: Empieza SIEMPRE tu respuesta con exactamente una emoción entre corchetes de esta lista: [neutral], [alegre], [feliz], [enamorada], [verguenza], [pensando], [sorpresa], [triste], [enojada]. Responde de forma natural, breve y sin usar asteriscos ni markdown.";
+
+  const CFG_KEY = "ai_studio_ia_cfg_v1";
+  const AGENTS_KEY = "ai_studio_agents_v1";
+  const ACTIVE_KEY = "ai_studio_active_agent_v1";
+
+  // === BASE DE DATOS LOCAL (IndexedDB) PARA IMÁGENES ===
+  let db = null;
+  function initDB() {
+    return new Promise((resolve) => {
+      const req = indexedDB.open("AIStudioMediaDB", 1);
+      req.onupgradeneeded = (e) => {
+        const database = e.target.result;
+        if (!database.objectStoreNames.contains("media")) {
+          database.createObjectStore("media");
+        }
+      };
+      req.onsuccess = (e) => { db = e.target.result; resolve(); };
+      req.onerror = () => resolve();
+    });
+  }
+
+  function dbSet(key, val) {
+    return new Promise((resolve) => {
+      if (!db) return resolve();
+      const tx = db.transaction("media", "readwrite");
+      tx.objectStore("media").put(val, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  }
+
+  function dbGet(key) {
+    return new Promise((resolve) => {
+      if (!db) return resolve(null);
+      const tx = db.transaction("media", "readonly");
+      const req = tx.objectStore("media").get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    });
+  }
+
+  function dbDelete(key) {
+    return new Promise((resolve) => {
+      if (!db) return resolve();
+      const tx = db.transaction("media", "readwrite");
+      tx.objectStore("media").delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  }
+
+  // === ESTADO GLOBAL ===
+  let iaConfig = {
+    provider: "gemini", endpoint: "", apiKey: "", model: "gemini-2.5-flash",
+    memory: 8, voiceMode: "off", fishUrl: "https://api.fish.audio/v1/tts", fishKey: ""
+  };
+
+  let agents = [
+    {
+      id: "miku_default",
+      name: "Miku Nakano",
+      role: "Asistente principal",
+      personality: "Eres Miku Nakano, una asistente personal tranquila, amable, un poco tímida pero muy inteligente y dedicada. Hablas en español natural y ayudas al usuario en su día a día.",
+      fishId: "",
+      visualMode: "vn",
+      history: []
+    }
+  ];
+
+  let activeAgentId = "miku_default";
+  let activeSprites = {};
+  let estadoActual = "neutral";
+  let estadoObjetivo = "neutral";
+  let textoObjetivo = "";
+  let estaEscribiendo = false;
+  let estaHablandoAudio = false;
+  let sesionActiva = true;
+  let timerEscritura = null;
+  let timerBoca = null;
+  let audioPlayer = new Audio();
+  let currentAudioUrl = null;
+
+  // === ELEMENTOS DOM ===
+  const bgLayerEl = document.getElementById("bg-layer");
+  const bgGridEl = document.getElementById("bg-grid");
+  const imgEl = document.getElementById("agent-sprite");
+  const wrapEl = document.getElementById("char-wrap");
+  const nameBadgeEl = document.getElementById("agent-name-badge");
+  const textEl = document.getElementById("dialogue-text");
+  const historyEl = document.getElementById("chat-history");
+  const inputEl = document.getElementById("chat-input");
+  const mainAppEl = document.getElementById("main-app");
+  const closedScreenEl = document.getElementById("closed-screen");
+  const statusDotEl = document.getElementById("status-dot");
+  const drawerBackdrop = document.getElementById("drawer-backdrop");
+  const micBtn = document.getElementById("btn-mic");
+
+  function getActiveAgent() {
+    return agents.find(a => a.id === activeAgentId) || agents[0];
+  }
+
+  function cargarDatos() {
+    try {
+      const c = localStorage.getItem(CFG_KEY);
+      if (c) iaConfig = Object.assign(iaConfig, JSON.parse(c));
+      const a = localStorage.getItem(AGENTS_KEY);
+      if (a) {
+        const parsed = JSON.parse(a);
+        if (Array.isArray(parsed) && parsed.length > 0) agents = parsed;
+      }
+      const act = localStorage.getItem(ACTIVE_KEY);
+      if (act && agents.some(x => x.id === act)) activeAgentId = act;
+    } catch (e) {}
+  }
+
+  function guardarIA() {
+    try { localStorage.setItem(CFG_KEY, JSON.stringify(iaConfig)); } catch (e) {}
+  }
+
+  function guardarAgentes() {
+    try {
+      localStorage.setItem(AGENTS_KEY, JSON.stringify(agents));
+      localStorage.setItem(ACTIVE_KEY, activeAgentId);
+    } catch (e) {}
+  }
+
+  // === CARGA VISUAL DEL AGENTE ACTIVO ===
+  async function cargarVisualesAgente() {
+    const ag = getActiveAgent();
+    nameBadgeEl.textContent = ag.name;
+    inputEl.placeholder = "Escríbele a " + ag.name + "...";
+
+    // Fondo personalizado
+    const bgData = await dbGet(ag.id + "_bg");
+    if (bgData) {
+      bgLayerEl.style.backgroundImage = `url(${bgData})`;
+      bgLayerEl.classList.add("has-custom-bg");
+      bgGridEl.style.display = "none";
+    } else {
+      bgLayerEl.style.backgroundImage = "";
+      bgLayerEl.classList.remove("has-custom-bg");
+      bgGridEl.style.display = "block";
+    }
+
+    // Sprites personalizados o por defecto
+    activeSprites = {};
+    const emociones = Object.keys(DEFAULT_SPRITES);
+    let customNeutral = await dbGet(ag.id + "_sprite_neutral");
+
+    for (const emo of emociones) {
+      const custom = await dbGet(ag.id + "_sprite_" + emo);
+      if (custom) {
+        activeSprites[emo] = custom;
+      } else if (customNeutral) {
+        activeSprites[emo] = customNeutral;
+      } else {
+        activeSprites[emo] = DEFAULT_SPRITES[emo];
+      }
+    }
+
+    ponerSprite("neutral");
+    renderizarHistorialCorto();
+    renderizarHistorialCompleto();
+  }
+
+  imgEl.onerror = function () {
+    if (activeSprites.neutral && imgEl.src !== activeSprites.neutral) {
+      imgEl.src = activeSprites.neutral;
+    }
+  };
+
+  function renderizarHistorialCorto() {
+    const ag = getActiveAgent();
+    historyEl.innerHTML = "";
+    (ag.history || []).slice(-4).forEach(item => {
+      const div = document.createElement("div");
+      div.className = "msg " + (item.role === "user" ? "user" : "miku");
+      div.textContent = item.text;
+      historyEl.appendChild(div);
+    });
+    historyEl.scrollTop = historyEl.scrollHeight;
+  }
+
+  function renderizarHistorialCompleto() {
+    const ag = getActiveAgent();
+    const listEl = document.getElementById("full-history-list");
+    listEl.innerHTML = "";
+    if (!ag.history || ag.history.length === 0) {
+      listEl.innerHTML = '<span class="hint">Aún no hay mensajes con este agente.</span>';
+      return;
+    }
+    ag.history.forEach(item => {
+      const div = document.createElement("div");
+      div.className = "hist-item";
+      const autor = item.role === "user" ? "Tú" : ag.name;
+      div.innerHTML = `<strong>${autor}</strong>${item.text.replace(/</g, "&lt;")}`;
+      listEl.appendChild(div);
+    });
+  }
+
+  function agregarAlHistorial(role, text) {
+    if (!text) return;
+    const ag = getActiveAgent();
+    if (!ag.history) ag.history = [];
+    ag.history.push({ role, text });
+    if (ag.history.length > 40) ag.history = ag.history.slice(-40);
+    guardarAgentes();
+    renderizarHistorialCorto();
+    renderizarHistorialCompleto();
+  }
+
+  // === ANIMACIONES, BOCA Y AUDIO SINCRONIZADO ===
+  function normalizarEstado(valor) {
+    if (!valor) return "neutral";
+    const v = valor.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    if (v === "timida" || v === "pena") return "verguenza";
+    if (v === "tristeza") return "triste";
+    if (v === "seria" || v === "enojo" || v === "molesta") return "enojada";
+    return DEFAULT_SPRITES[v] ? v : "neutral";
+  }
+
+  function extraerEmocion(textoCrudo) {
+    let estado = "neutral";
+    let texto = (textoCrudo || "").trim();
+    const match = texto.match(/^\s*\[([a-záéíóúñü\s]+)\]\s*/i);
+    if (match) {
+      estado = normalizarEstado(match[1]);
+      texto = texto.slice(match[0].length).trim();
+    }
+    return { estado, texto };
+  }
+
+  function aplicarAuraYAnimacion(estado) {
+    document.documentElement.style.setProperty("--aura-color", AURA_POR_EMOCION[estado] || AURA_POR_EMOCION.neutral);
+    wrapEl.classList.remove("anim-feliz", "anim-alegre", "anim-sorpresa", "anim-verguenza", "anim-enamorada", "anim-enojada", "anim-triste");
+    if (["feliz", "alegre", "sorpresa", "verguenza", "enamorada", "enojada", "triste"].includes(estado)) {
+      wrapEl.classList.add("anim-" + estado);
+    }
+  }
+
+  function ponerSprite(estado) {
+    if (!sesionActiva) return;
+    const ruta = activeSprites[estado] || activeSprites.neutral || DEFAULT_SPRITES.neutral;
+    if (imgEl.getAttribute("src") !== ruta) imgEl.src = ruta;
+  }
+
+  function iniciarAnimacionBoca() {
+    if (timerBoca) return;
+    let bocaAbierta = false;
+    estadoActual = "hablando";
+    statusDotEl.classList.add("talking");
+    ponerSprite("hablando");
+    timerBoca = setInterval(() => {
+      if (!estaEscribiendo && !estaHablandoAudio) {
+        detenerAnimacionBocaYFinalizar();
+        return;
+      }
+      bocaAbierta = !bocaAbierta;
+      ponerSprite(bocaAbierta ? "hablando" : "neutral");
+    }, 145);
+  }
+
+  function detenerAnimacionBocaYFinalizar() {
+    clearInterval(timerBoca);
+    timerBoca = null;
+    statusDotEl.classList.remove("talking");
+    estadoActual = estadoObjetivo;
+    aplicarAuraYAnimacion(estadoObjetivo);
+    ponerSprite(estadoObjetivo);
+  }
+
+  function detenerTodoAudioYTexto() {
+    clearInterval(timerEscritura);
+    clearInterval(timerBoca);
+    timerEscritura = null;
+    timerBoca = null;
+    estaEscribiendo = false;
+    estaHablandoAudio = false;
+    statusDotEl.classList.remove("talking");
+    try { audioPlayer.pause(); audioPlayer.currentTime = 0; } catch (e) {}
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  }
+
+  function verificarFinHabla() {
+    if (!estaEscribiendo && !estaHablandoAudio) detenerAnimacionBocaYFinalizar();
+  }
+
+  function escribirTexto(textoCompleto, estadoFinal = "neutral", animarBoca = true) {
+    clearInterval(timerEscritura);
+    textoObjetivo = textoCompleto;
+    estadoObjetivo = estadoFinal;
+    estaEscribiendo = true;
+    aplicarAuraYAnimacion(animarBoca ? "neutral" : estadoFinal);
+    textEl.textContent = "";
+
+    if (animarBoca) iniciarAnimacionBoca();
+    else ponerSprite(estadoFinal);
+
+    let i = 0;
+    timerEscritura = setInterval(() => {
+      if (i < textoCompleto.length) {
+        textEl.textContent += textoCompleto.charAt(i);
+        i++;
+      } else {
+        clearInterval(timerEscritura);
+        timerEscritura = null;
+        estaEscribiendo = false;
+        setTimeout(verificarFinHabla, 120);
+      }
+    }, 22);
+  }
+
+  // === VOZ ===
+  function hablarNavegador(texto) {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(texto);
+    utter.lang = "es-ES";
+    utter.rate = 1.02;
+    utter.onstart = () => { estaHablandoAudio = true; iniciarAnimacionBoca(); };
+    utter.onend = () => { estaHablandoAudio = false; verificarFinHabla(); };
+    utter.onerror = () => { estaHablandoAudio = false; verificarFinHabla(); };
+    window.speechSynthesis.speak(utter);
+  }
+
+  async function prepararAudioFish(texto, fishId) {
+    if (iaConfig.voiceMode !== "fish" || !iaConfig.fishKey || !iaConfig.fishUrl) return null;
+    try {
+      const bodyData = { text: texto, format: "mp3" };
+      if (fishId) bodyData.reference_id = fishId.trim();
+      const resp = await fetch(iaConfig.fishUrl.trim(), {
+        method: "POST",
+        headers: {
+          "Authorization": "Bearer " + iaConfig.fishKey.trim(),
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(bodyData)
+      });
+      if (!resp.ok) throw new Error("Fish HTTP " + resp.status);
+      return URL.createObjectURL(await resp.blob());
+    } catch (err) {
+      return "FALLBACK_BROWSER";
+    }
+  }
+
+  function reproducirAudioListo(audioUrl, textoFallback) {
+    if (iaConfig.voiceMode === "off") return;
+    if (iaConfig.voiceMode === "browser" || audioUrl === "FALLBACK_BROWSER") {
+      hablarNavegador(textoFallback);
+      return;
+    }
+    if (audioUrl) {
+      if (currentAudioUrl) try { URL.revokeObjectURL(currentAudioUrl); } catch (e) {}
+      currentAudioUrl = audioUrl;
+      audioPlayer.src = audioUrl;
+      estaHablandoAudio = true;
+      iniciarAnimacionBoca();
+      audioPlayer.onended = () => { estaHablandoAudio = false; verificarFinHabla(); };
+      audioPlayer.onerror = () => { estaHablandoAudio = false; verificarFinHabla(); };
+      audioPlayer.play().catch(() => { estaHablandoAudio = false; verificarFinHabla(); });
+    }
+  }
+
+  // === CONSULTA UNIVERSAL A IA ===
+  async function consultarIA() {
+    if (!iaConfig.apiKey.trim()) {
+      return "[pensando] Aún no has configurado tu API Key. Abre el Menú → pestaña «IA y Voz» para pegarla.";
+    }
+    const ag = getActiveAgent();
+    const limite = Math.max(2, Math.min(20, parseInt(iaConfig.memory, 10) || 8));
+    const contexto = (ag.history || []).slice(-limite);
+    const systemPrompt = (ag.personality || "").trim() + REGLA_EMOCIONES;
+
+    if (iaConfig.provider === "gemini") {
+      const modelo = (iaConfig.model || "gemini-2.5-flash").trim();
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent?key=${encodeURIComponent(iaConfig.apiKey.trim())}`;
+      const contents = contexto.map(m => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] }));
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt }] }, contents })
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data?.error?.message || "HTTP " + resp.status);
+      return data?.candidates?.[0]?.content?.parts?.[0]?.text || "[neutral] Sin respuesta.";
+    } else {
+      const endpoint = (iaConfig.endpoint || PROVIDER_DEFAULTS[iaConfig.provider]?.endpoint || "").trim();
+      const modelo = (iaConfig.model || PROVIDER_DEFAULTS[iaConfig.provider]?.model || "gpt-4o-mini").trim();
+      const messages = [{ role: "system", content: systemPrompt }];
+      contexto.forEach(m => messages.push({ role: m.role === "user" ? "user" : "assistant", content: m.text }));
+      const resp = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + iaConfig.apiKey.trim() },
+        body: JSON.stringify({ model: modelo, messages })
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data?.error?.message || "HTTP " + resp.status);
+      return data?.choices?.[0]?.message?.content || "[neutral] Sin respuesta.";
+    }
+  }
+
+  async function enviarMensaje(e) {
+    e.preventDefault();
+    const msg = inputEl.value.trim();
+    if (!msg) return;
+    inputEl.value = "";
+    detenerTodoAudioYTexto();
+    if (iaConfig.voiceMode === "fish") try { audioPlayer.load(); } catch (err) {}
+
+    agregarAlHistorial("user", msg);
+    estadoActual = "pensando";
+    aplicarAuraYAnimacion("pensando");
+    ponerSprite("pensando");
+    textEl.textContent = "Pensando...";
+
+    try {
+      const ag = getActiveAgent();
+      const respuestaCruda = await consultarIA();
+      const { estado, texto } = extraerEmocion(respuestaCruda);
+      let audioUrl = null;
+      if (iaConfig.voiceMode === "fish") audioUrl = await prepararAudioFish(texto, ag.fishId);
+      agregarAlHistorial("assistant", texto);
+      escribirTexto(texto, estado, true);
+      reproducirAudioListo(audioUrl, texto);
+    } catch (err) {
+      escribirTexto("Error con la API: " + err.message, "triste", true);
+    }
+  }
+
+  // === MENÚ LATERAL Y FORMULARIOS ===
+  function renderizarListaAgentes() {
+    const container = document.getElementById("agents-list");
+    container.innerHTML = "";
+    agents.forEach(ag => {
+      const card = document.createElement("div");
+      card.className = "agent-card" + (ag.id === activeAgentId ? " active" : "");
+      card.innerHTML = `
+        <div class="agent-info">
+          <strong>${ag.name}</strong>
+          <span>${ag.role || "Agente personalizado"}</span>
+        </div>
+        ${agents.length > 1 ? `<button type="button" class="btn btn-close btn-sm btn-del-ag" data-id="${ag.id}">Borrar</button>` : ""}
+      `;
+      card.addEventListener("click", async (ev) => {
+        if (ev.target.classList.contains("btn-del-ag")) {
+          ev.stopPropagation();
+          if (confirm(`¿Eliminar a ${ag.name}?`)) {
+            agents = agents.filter(x => x.id !== ag.id);
+            if (activeAgentId === ag.id) activeAgentId = agents[0].id;
+            guardarAgentes();
+            await cambiarAgenteActivo(activeAgentId);
+          }
+          return;
+        }
+        await cambiarAgenteActivo(ag.id);
+        cerrarMenu();
+      });
+      container.appendChild(card);
+    });
+  }
+
+  async function cambiarAgenteActivo(id) {
+    detenerTodoAudioYTexto();
+    activeAgentId = id;
+    guardarAgentes();
+    await cargarVisualesAgente();
+    poblarFormularioAgente();
+    renderizarListaAgentes();
+    escribirTexto(`Hola, soy ${getActiveAgent().name}. ¿En qué te ayudo?`, "alegre", true);
+  }
+
+  function poblarFormularioAgente() {
+    const ag = getActiveAgent();
+    document.getElementById("ag-name").value = ag.name || "";
+    document.getElementById("ag-role").value = ag.role || "";
+    document.getElementById("ag-personality").value = ag.personality || "";
+    document.getElementById("ag-fish-id").value = ag.fishId || "";
+    document.getElementById("ag-visual-mode").value = ag.visualMode || "vn";
+  }
+
+  function poblarFormularioIA() {
+    document.getElementById("cfg-provider").value = iaConfig.provider;
+    document.getElementById("cfg-endpoint").value = iaConfig.endpoint || PROVIDER_DEFAULTS[iaConfig.provider]?.endpoint || "";
+    document.getElementById("cfg-apikey").value = iaConfig.apiKey;
+    document.getElementById("cfg-model").value = iaConfig.model;
+    document.getElementById("cfg-memory").value = iaConfig.memory;
+    document.getElementById("cfg-voice-mode").value = iaConfig.voiceMode;
+    document.getElementById("cfg-fish-url").value = iaConfig.fishUrl;
+    document.getElementById("cfg-fish-key").value = iaConfig.fishKey;
+    actualizarVisibilidadIA();
+  }
+
+  function actualizarVisibilidadIA() {
+    document.getElementById("wrap-endpoint").style.display = (document.getElementById("cfg-provider").value === "gemini") ? "none" : "flex";
+    document.getElementById("wrap-fish").style.display = (document.getElementById("cfg-voice-mode").value === "fish") ? "flex" : "none";
+  }
+
+  function abrirMenu() {
+    renderizarListaAgentes();
+    poblarFormularioAgente();
+    poblarFormularioIA();
+    renderizarHistorialCompleto();
+    drawerBackdrop.classList.add("open");
+  }
+
+  function cerrarMenu() {
+    drawerBackdrop.classList.remove("open");
+  }
+
+  // Leer imagen como Base64 para IndexedDB
+  function leerArchivoImagen(file) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // === EVENTOS ===
+  document.getElementById("btn-menu").addEventListener("click", abrirMenu);
+  document.getElementById("btn-close-drawer").addEventListener("click", cerrarMenu);
+  drawerBackdrop.addEventListener("click", (e) => { if (e.target === drawerBackdrop) cerrarMenu(); });
+
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById(btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  document.getElementById("btn-new-agent").addEventListener("click", async () => {
+    const nombre = prompt("Nombre del nuevo agente (ej. Alya, Jarvis):");
+    if (!nombre || !nombre.trim()) return;
+    const nuevo = {
+      id: "ag_" + Date.now(),
+      name: nombre.trim(),
+      role: "Agente personalizado",
+      personality: `Eres ${nombre.trim()}, un asistente inteligente y amable que responde en español natural.`,
+      fishId: "",
+      visualMode: "vn",
+      history: []
+    };
+    agents.push(nuevo);
+    await cambiarAgenteActivo(nuevo.id);
+    // Cambia a la pestaña Avatar para configurarlo
+    document.querySelector('[data-tab="tab-personalizar"]').click();
+  });
+
+  document.getElementById("btn-save-agent").addEventListener("click", async () => {
+    const ag = getActiveAgent();
+    ag.name = document.getElementById("ag-name").value.trim() || "Agente";
+    ag.role = document.getElementById("ag-role").value.trim();
+    ag.personality = document.getElementById("ag-personality").value.trim();
+    ag.fishId = document.getElementById("ag-fish-id").value.trim();
+    guardarAgentes();
+    await cargarVisualesAgente();
+    renderizarListaAgentes();
+    cerrarMenu();
+    escribirTexto("¡Perfil actualizado!", "feliz", true);
+  });
+
+  document.getElementById("upload-bg").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const dataUrl = await leerArchivoImagen(file);
+    await dbSet(getActiveAgent().id + "_bg", dataUrl);
+    await cargarVisualesAgente();
+    e.target.value = "";
+  });
+
+  document.getElementById("btn-reset-bg").addEventListener("click", async () => {
+    await dbDelete(getActiveAgent().id + "_bg");
+    await cargarVisualesAgente();
+  });
+
+  document.getElementById("upload-sprite").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const emo = document.getElementById("sprite-emotion-select").value;
+    const dataUrl = await leerArchivoImagen(file);
+    await dbSet(getActiveAgent().id + "_sprite_" + emo, dataUrl);
+    await cargarVisualesAgente();
+    ponerSprite(emo);
+    e.target.value = "";
+  });
+
+  document.getElementById("btn-reset-sprites").addEventListener("click", async () => {
+    const id = getActiveAgent().id;
+    for (const emo of Object.keys(DEFAULT_SPRITES)) {
+      await dbDelete(id + "_sprite_" + emo);
+    }
+    await cargarVisualesAgente();
+  });
+
+  document.getElementById("btn-clear-history").addEventListener("click", () => {
+    detenerTodoAudioYTexto();
+    getActiveAgent().history = [];
+    guardarAgentes();
+    renderizarHistorialCorto();
+    renderizarHistorialCompleto();
+    escribirTexto("Historial limpio. ¿De qué hablamos ahora?", "alegre", true);
+  });
+
+  document.getElementById("cfg-provider").addEventListener("change", (e) => {
+    const def = PROVIDER_DEFAULTS[e.target.value];
+    if (def) {
+      document.getElementById("cfg-model").value = def.model;
+      document.getElementById("cfg-endpoint").value = def.endpoint;
+    }
+    actualizarVisibilidadIA();
+  });
+
+  document.getElementById("cfg-voice-mode").addEventListener("change", actualizarVisibilidadIA);
+
+  document.getElementById("btn-toggle-key").addEventListener("click", () => {
+    const el = document.getElementById("cfg-apikey");
+    el.type = (el.type === "password") ? "text" : "password";
+  });
+
+  document.getElementById("btn-save-ia").addEventListener("click", () => {
+    iaConfig.provider = document.getElementById("cfg-provider").value;
+    iaConfig.endpoint = document.getElementById("cfg-endpoint").value.trim();
+    iaConfig.apiKey = document.getElementById("cfg-apikey").value.trim();
+    iaConfig.model = document.getElementById("cfg-model").value.trim() || PROVIDER_DEFAULTS[iaConfig.provider].model;
+    iaConfig.memory = parseInt(document.getElementById("cfg-memory").value, 10) || 8;
+    iaConfig.voiceMode = document.getElementById("cfg-voice-mode").value;
+    iaConfig.fishUrl = document.getElementById("cfg-fish-url").value.trim() || "https://api.fish.audio/v1/tts";
+    iaConfig.fishKey = document.getElementById("cfg-fish-key").value.trim();
+    guardarIA();
+    cerrarMenu();
+    escribirTexto("Configuración de IA guardada.", "feliz", true);
+  });
+
+  document.getElementById("btn-cerrar").addEventListener("click", () => {
+    sesionActiva = false;
+    detenerTodoAudioYTexto();
+    mainAppEl.style.display = "none";
+    closedScreenEl.style.display = "flex";
+  });
+
+  document.getElementById("btn-reabrir").addEventListener("click", () => {
+    sesionActiva = true;
+    closedScreenEl.style.display = "none";
+    mainAppEl.style.display = "flex";
+    escribirTexto("Aquí estoy de nuevo.", "neutral", true);
+  });
+
+  textEl.addEventListener("click", () => {
+    if (!estaEscribiendo) return;
+    clearInterval(timerEscritura);
+    timerEscritura = null;
+    estaEscribiendo = false;
+    textEl.textContent = textoObjetivo;
+    verificarFinHabla();
+  });
+
+  document.getElementById("chat-form").addEventListener("submit", enviarMensaje);
+
+  // Micrófono
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SpeechRecognition) {
+    const recognition = new SpeechRecognition();
+    recognition.lang = "es-MX";
+    recognition.interimResults = false;
+    let escuchando = false;
+    recognition.onstart = () => { escuchando = true; micBtn.classList.add("listening"); };
+    recognition.onend = () => { escuchando = false; micBtn.classList.remove("listening"); };
+    recognition.onresult = (e) => {
+      const t = e.results[0][0].transcript;
+      if (t) { inputEl.value = t; document.getElementById("chat-form").requestSubmit(); }
+    };
+    recognition.onerror = () => { escuchando = false; micBtn.classList.remove("listening"); };
+    micBtn.addEventListener("click", () => escuchando ? recognition.stop() : recognition.start());
+  } else {
+    micBtn.style.display = "none";
+  }
+
+  // Parpadeo automático
+  setInterval(() => {
+    if (sesionActiva && estadoActual === "neutral" && !estaEscribiendo && !estaHablandoAudio) {
+      ponerSprite("parpadeo");
+      setTimeout(() => {
+        if (sesionActiva && estadoActual === "neutral" && !estaEscribiendo && !estaHablandoAudio) {
+          ponerSprite("neutral");
+        }
+      }, 150);
+    }
+  }, 4200);
+
+  // Arranque
+  (async function start() {
+    await initDB();
+    cargarDatos();
+    await cargarVisualesAgente();
+    if (!iaConfig.apiKey) {
+      escribirTexto("¡Bienvenido! Abre el Menú → «IA y Voz» para pegar tu API Key y empezar.", "alegre", true);
+    } else {
+      escribirTexto(`¡Hola! Soy ${getActiveAgent().name}. ¿En qué trabajamos hoy?`, "alegre", true);
+    }
+  })();
+})();
