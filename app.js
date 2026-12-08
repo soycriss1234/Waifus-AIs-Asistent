@@ -2,7 +2,7 @@
   const DEFAULT_SPRITES = {
     neutral: "neutral.png", hablando: "hablando.png", parpadeo: "parpadeo.png",
     alegre: "alegre.png", feliz: "feliz.png", enamorada: "enamorada.png",
-    verguenza: "vergüenza.png", pensando: "pensando.png", sorpresa: "sorpresa.png",
+    verguenza: "verguenza.png", pensando: "pensando.png", sorpresa: "sorpresa.png",
     triste: "triste.png", enojada: "enojada.png"
   };
 
