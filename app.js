@@ -85,7 +85,7 @@
   // === ESTADO GLOBAL ===
   let iaConfig = {
     provider: "gemini", endpoint: "", apiKey: "", model: "gemini-2.5-flash",
-    memory: 8, voiceMode: "off", fishUrl: "https://api.fish.audio/v1/tts", fishKey: ""
+    memory: 8, voiceMode: "off", fishUrl: "https://api.fish.audio/v1/tts", fishKey: "", fishId: ""
   };
 
   let agents = [
@@ -502,7 +502,9 @@
       const respuestaCruda = await consultarIA();
       const { estado, texto } = extraerEmocion(respuestaCruda);
       let audioUrl = null;
-      if (iaConfig.voiceMode === "fish") audioUrl = await prepararAudioFish(texto, ag.fishId);
+      if (iaConfig.voiceMode === "fish") {
+        audioUrl = await prepararAudioFish(texto, ag.fishId || iaConfig.fishId);
+      }
       agregarAlHistorial("assistant", texto);
       escribirTexto(texto, estado, true);
       reproducirAudioListo(audioUrl, texto);
@@ -573,6 +575,7 @@
     document.getElementById("cfg-voice-mode").value = iaConfig.voiceMode;
     document.getElementById("cfg-fish-url").value = iaConfig.fishUrl;
     document.getElementById("cfg-fish-key").value = iaConfig.fishKey;
+    document.getElementById("cfg-fish-id").value = iaConfig.fishId || "";
     actualizarVisibilidadIA();
   }
 
@@ -729,6 +732,7 @@
     iaConfig.voiceMode = document.getElementById("cfg-voice-mode").value;
     iaConfig.fishUrl = document.getElementById("cfg-fish-url").value.trim() || "https://api.fish.audio/v1/tts";
     iaConfig.fishKey = document.getElementById("cfg-fish-key").value.trim();
+    iaConfig.fishId = document.getElementById("cfg-fish-id").value.trim();
     guardarIA();
     cerrarMenu();
     escribirTexto("Configuración de IA guardada.", "feliz", true);
@@ -802,6 +806,3 @@
     }
   })();
 })();
-
-
- 
