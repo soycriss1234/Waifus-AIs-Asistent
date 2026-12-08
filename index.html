@@ -174,7 +174,46 @@
             <span class="hint">Si solo subes "Neutral", el agente usará esa como imagen fija.</span>
             <button type="button" class="btn btn-sm" id="btn-reset-sprites" style="margin-top:6px;">Restaurar imágenes de fábrica</button>
           </div>
+                   <div class="help-bar">
+            <button type="button" class="btn btn-sm" id="btn-toggle-help" aria-expanded="false" aria-controls="help-keys-box">
+              Ayuda
+            </button>
+            <span class="hint" id="ia-key-status"></span>
+          </div>
 
+          <div class="help-box" id="help-keys-box" hidden>
+            <div class="help-section">
+              <h4>1. Cómo poner tus API Keys (IA y Fish Audio)</h4>
+              <p><strong>Qué SÍ hacer:</strong></p>
+              <ul>
+                <li>Elige tu proveedor (por ejemplo Gemini) y pega tu API Key en <em>API Key (solo en este dispositivo)</em>.</li>
+                <li>Si usas voz de Fish Audio, activa <em>Fish Audio API</em> y pega tu <em>Fish Audio API Key</em> (y su ID de voz si usas uno).</li>
+                <li>Toca <em>Guardar configuración de IA</em> y usa <em>Borrar</em> si pruebas en otro dispositivo.</li>
+              </ul>
+              <p><strong>Qué NO hacer:</strong></p>
+              <ul>
+                <li>No dejes tus claves guardadas en teléfonos o computadoras prestadas/compartidas.</li>
+                <li>No compartas capturas ni pegues tus claves en chats o repositorios públicos.</li>
+                <li>No asumas que quedan cifradas: se guardan en el <em>localStorage</em> de este navegador.</li>
+              </ul>
+            </div>
+
+            <div class="help-section">
+              <h4>2. Cómo poner tu avatar 2D (Novela Visual)</h4>
+              <p><strong>Qué SÍ hacer:</strong></p>
+              <ul>
+                <li>Abre el menú lateral, ve a la pestaña <em>Avatar</em> y selecciona <em>Novela Visual (Sprites 2D)</em>.</li>
+                <li>Elige la emoción en el selector (empieza por <em>Neutral (Principal)</em>), toca <em>Subir</em> y revisa la previsualización.</li>
+                <li>Toca <em>Guardar cambios del agente</em> para conservar tu perfil.</li>
+              </ul>
+              <p><strong>Qué NO hacer:</strong></p>
+              <ul>
+                <li>No subas imágenes gigantes sin necesidad si el dispositivo va justo de memoria.</li>
+                <li>No esperes animaciones 2D continuas o 3D todavía si aún no cargas esos modos futuros.</li>
+              </ul>
+            </div>
+          </div>
+          
           <button type="button" class="btn btn-send full-width" id="btn-save-agent">Guardar cambios del agente</button>
         </section>
 
