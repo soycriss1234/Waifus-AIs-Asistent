@@ -211,10 +211,11 @@
           <div class="field">
             <label for="cfg-apikey">API Key (solo en este dispositivo)</label>
             <div class="key-row">
-              <input id="cfg-apikey" type="password" placeholder="Pega tu API key...">
+              <input id="cfg-apikey" type="password" autocomplete="off" placeholder="Pega tu API key...">
               <button type="button" class="btn btn-icon" id="btn-toggle-key" title="Ver clave">
                 <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
               </button>
+              <button type="button" class="btn btn-sm" id="btn-clear-apikey" title="Borrar clave de IA">Borrar</button>
             </div>
           </div>
 
@@ -246,7 +247,10 @@
             </div>
             <div class="field">
               <label for="cfg-fish-key">Fish Audio API Key</label>
-              <input id="cfg-fish-key" type="password" placeholder="Pega tu clave de Fish Audio...">
+              <div class="key-row">
+                <input id="cfg-fish-key" type="password" autocomplete="off" placeholder="Pega tu clave de Fish Audio...">
+                <button type="button" class="btn btn-sm" id="btn-clear-fish-key" title="Borrar clave de Fish Audio">Borrar</button>
+              </div>
             </div>
             <div class="field">
               <label for="cfg-fish-id">Reference ID (ID de voz por defecto)</label>
@@ -254,6 +258,7 @@
             </div>
           </div>
 
+          <span class="hint" id="ia-key-status"></span>
           <button type="button" class="btn btn-send full-width" id="btn-save-ia">Guardar configuración de IA</button>
         </section>
       </div>
@@ -268,4 +273,3 @@
   <script src="app.js"></script>
 </body>
 </html>
-
