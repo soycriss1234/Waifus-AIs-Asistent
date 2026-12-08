@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Estudio de Agentes IA</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="bg-layer" id="bg-layer"></div>
+  <div class="bg-grid" id="bg-grid"></div>
+  <div class="bg-glow" id="bg-glow"></div>
+
+  <div class="app" id="main-app">
+    <div class="top-bar">
+      <button type="button" class="btn" id="btn-menu" title="Menú principal">
+        <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <span>Menú</span>
+      </button>
+      <div class="top-actions">
+        <button type="button" class="btn btn-close btn-icon" id="btn-cerrar" title="Cerrar sesión">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="character-wrap" id="char-wrap">
+        <img id="agent-sprite" src="neutral.png" alt="Agente">
+      </div>
+    </div>
+
+    <div class="chat-history" id="chat-history"></div>
+
+    <div class="dialogue-box">
+      <div class="name-badge">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="agent-name-badge">Miku Nakano</span>
+      </div>
+      <div id="dialogue-text"></div>
+      <form class="chat-input-row" id="chat-form">
+        <button type="button" class="btn btn-mic" id="btn-mic" title="Hablar por micrófono">
+          <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+        <input id="chat-input" type="text" placeholder="Escribe un mensaje..." autocomplete="off">
+        <button type="submit" class="btn btn-send" title="Enviar">
+          <span>Enviar</span>
+          <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MENÚ LATERAL DESPLEGABLE -->
+  <div class="drawer-backdrop" id="drawer-backdrop">
+    <aside class="drawer" id="drawer">
+      <div class="drawer-header">
+        <h2>Panel de Control</h2>
+        <button type="button" class="btn btn-icon" id="btn-close-drawer" title="Cerrar menú">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <nav class="drawer-tabs">
+        <button type="button" class="tab-btn active" data-tab="tab-agentes">Agentes</button>
+        <button type="button" class="tab-btn" data-tab="tab-personalizar">Avatar</button>
+        <button type="button" class="tab-btn" data-tab="tab-historial">Historial</button>
+        <button type="button" class="tab-btn" data-tab="tab-ia">IA y Voz</button>
+      </nav>
+
+      <div class="drawer-body">
+        <!-- 1. AGENTES -->
+        <section class="tab-panel active" id="tab-agentes">
+          <div class="panel-top-row">
+            <span class="section-title">Tus Agentes</span>
+            <button type="button" class="btn btn-send btn-sm" id="btn-new-agent">+ Nuevo</button>
+          </div>
+          <div class="agents-list" id="agents-list"></div>
+        </section>
+
+        <!-- 2. PERSONALIZACIÓN DEL AGENTE ACTIVO -->
+        <section class="tab-panel" id="tab-personalizar">
+          <div class="section-title">Perfil del Agente Activo</div>
+
+          <div class="field">
+            <label for="ag-name">Nombre del Agente</label>
+            <input id="ag-name" type="text" placeholder="Ej. Miku Nakano, Alya, Jarvis...">
+          </div>
+
+          <div class="field">
+            <label for="ag-role">Rol / Descripción corta</label>
+            <input id="ag-role" type="text" placeholder="Ej. Asistente de taller, Tutora...">
+          </div>
+
+          <div class="field">
+            <label for="ag-personality">Personalidad e Instrucciones</label>
+            <textarea id="ag-personality"></textarea>
+            <span class="hint">Las emociones ([feliz], [enamorada], etc.) se gestionan solas.</span>
+          </div>
+
+          <div class="field">
+            <label for="ag-fish-id">ID de Voz (Fish Audio) de este agente</label>
+            <input id="ag-fish-id" type="text" placeholder="Reference ID (opcional)">
+          </div>
+
+          <div class="section-title">Modo Visual</div>
+          <div class="field">
+            <label for="ag-visual-mode">Estilo de renderizado</label>
+            <select id="ag-visual-mode">
+              <option value="vn">Novela Visual (Sprites 2D)</option>
+              <option value="live2d" disabled>Modelo 2D Animado (Próximamente)</option>
+              <option value="vrm3d" disabled>Modelo 3D VRM (Próximamente)</option>
+            </select>
+          </div>
+
+          <div class="section-title">Fondo e Imágenes (Local)</div>
+          <div class="field">
+            <label>Fondo personalizado</label>
+            <div class="row-actions">
+              <label class="btn btn-sm file-btn">
+                Elegir fondo
+                <input type="file" id="upload-bg" accept="image/*" hidden>
+              </label>
+              <button type="button" class="btn btn-sm" id="btn-reset-bg">Usar original</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Imagen del Avatar por emoción</label>
+            <div class="row-actions">
+              <select id="sprite-emotion-select">
+                <option value="neutral">Neutral (Principal)</option>
+                <option value="hablando">Hablando</option>
+                <option value="parpadeo">Parpadeo</option>
+                <option value="alegre">Alegre</option>
+                <option value="feliz">Feliz</option>
+                <option value="enamorada">Enamorada</option>
+                <option value="verguenza">Vergüenza</option>
+                <option value="pensando">Pensando</option>
+                <option value="sorpresa">Sorpresa</option>
+                <option value="triste">Triste</option>
+                <option value="enojada">Enojada</option>
+              </select>
+              <label class="btn btn-sm file-btn">
+                Subir
+                <input type="file" id="upload-sprite" accept="image/*" hidden>
+              </label>
+            </div>
+            <span class="hint">Si solo subes la imagen "Neutral", el agente usará esa como fija.</span>
+            <button type="button" class="btn btn-sm" id="btn-reset-sprites" style="margin-top:6px;">Restaurar imágenes de fábrica</button>
+          </div>
+
+          <button type="button" class="btn btn-send full-width" id="btn-save-agent">Guardar cambios del agente</button>
+        </section>
+
+        <!-- 3. HISTORIAL -->
+        <section class="tab-panel" id="tab-historial">
+          <div class="panel-top-row">
+            <span class="section-title">Historial de este agente</span>
+            <button type="button" class="btn btn-close btn-sm" id="btn-clear-history">Borrar</button>
+          </div>
+          <div class="full-history-list" id="full-history-list"></div>
+        </section>
+
+        <!-- 4. CONFIGURACIÓN GLOBAL DE IA Y VOZ -->
+        <section class="tab-panel" id="tab-ia">
+          <div class="section-title">Conexión de IA (Global)</div>
+
+          <div class="field">
+            <label for="cfg-provider">Proveedor de IA</label>
+            <select id="cfg-provider">
+              <option value="gemini">Google Gemini (Recomendado)</option>
+              <option value="openai">OpenAI (ChatGPT)</option>
+              <option value="groq">Groq (Ultra rápido)</option>
+              <option value="openrouter">OpenRouter</option>
+              <option value="deepseek">DeepSeek</option>
+              <option value="custom">Personalizado (OpenAI API)</option>
+            </select>
+          </div>
+
+          <div class="field" id="wrap-endpoint" style="display:none;">
+            <label for="cfg-endpoint">URL del Servidor</label>
+            <input id="cfg-endpoint" type="url" placeholder="https://api.openai.com/v1/chat/completions">
+          </div>
+
+          <div class="field">
+            <label for="cfg-apikey">API Key (solo en este dispositivo)</label>
+            <div class="key-row">
+              <input id="cfg-apikey" type="password" placeholder="Pega tu API key...">
+              <button type="button" class="btn btn-icon" id="btn-toggle-key" title="Ver clave">
+                <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="cfg-model">Modelo</label>
+            <input id="cfg-model" type="text" placeholder="gemini-2.5-flash">
+          </div>
+
+          <div class="field">
+            <label for="cfg-memory">Mensajes de memoria</label>
+            <input id="cfg-memory" type="number" min="2" max="20" value="8">
+          </div>
+
+          <div class="section-title">Voz (Fish Audio / Navegador)</div>
+
+          <div class="field">
+            <label for="cfg-voice-mode">Motor de Voz</label>
+            <select id="cfg-voice-mode">
+              <option value="off">Desactivado (Solo texto)</option>
+              <option value="browser">Voz del navegador</option>
+              <option value="fish">Fish Audio API</option>
+            </select>
+          </div>
+
+          <div id="wrap-fish" style="display:none; flex-direction:column; gap:10px;">
+            <div class="field">
+              <label for="cfg-fish-url">Servidor / Proxy de Fish Audio</label>
+              <input id="cfg-fish-url" type="url" placeholder="https://api.fish.audio/v1/tts">
+            </div>
+            <div class="field">
+              <label for="cfg-fish-key">Fish Audio API Key</label>
+              <input id="cfg-fish-key" type="password" placeholder="Pega tu clave de Fish Audio...">
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-send full-width" id="btn-save-ia">Guardar configuración de IA</button>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <div id="closed-screen">
+    <p>Sesión cerrada para ahorrar recursos.</p>
+    <button type="button" class="btn btn-send" id="btn-reabrir">Volver a abrir</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
