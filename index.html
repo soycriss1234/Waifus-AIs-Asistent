@@ -10,10 +10,12 @@
 </head>
 <body>
 
+  <!-- CAPAS DE FONDO -->
   <div class="bg-layer" id="bg-layer"></div>
   <div class="bg-grid" id="bg-grid"></div>
   <div class="bg-glow" id="bg-glow"></div>
 
+  <!-- PANTALLA PRINCIPAL DE NOVELA VISUAL -->
   <div class="app" id="main-app">
     <div class="top-bar">
       <div class="top-left-actions">
@@ -63,7 +65,7 @@
     </div>
   </div>
 
-  <!-- MENÚ LATERAL DESPLEGABLE -->
+  <!-- MENÚ LATERAL PRINCIPAL -->
   <div class="drawer-backdrop" id="drawer-backdrop">
     <aside class="drawer" id="drawer">
       <div class="drawer-header">
@@ -81,7 +83,7 @@
       </nav>
 
       <div class="drawer-body">
-        <!-- 1. AGENTES -->
+        <!-- PESTAÑA 1: AGENTES -->
         <section class="tab-panel active" id="tab-agentes">
           <div class="panel-top-row">
             <span class="section-title">Tus Agentes</span>
@@ -90,7 +92,7 @@
           <div class="agents-list" id="agents-list"></div>
         </section>
 
-        <!-- 2. PERSONALIZACIÓN DEL AGENTE ACTIVO -->
+        <!-- PESTAÑA 2: AVATAR Y PERSONALIZACIÓN -->
         <section class="tab-panel" id="tab-personalizar">
           <div class="section-title">Perfil del Agente Activo</div>
 
@@ -108,11 +110,6 @@
             <label for="ag-personality">Personalidad e Instrucciones</label>
             <textarea id="ag-personality"></textarea>
             <span class="hint">Las emociones ([feliz], [enamorada], etc.) se gestionan solas.</span>
-          </div>
-
-          <div class="field">
-            <label for="ag-fish-id">ID de Voz (Fish Audio) de este agente</label>
-            <input id="ag-fish-id" type="text" placeholder="Reference ID (opcional)">
           </div>
 
           <div class="section-title">Modo Visual</div>
@@ -183,7 +180,7 @@
           <button type="button" class="btn btn-send full-width" id="btn-save-agent">Guardar cambios del agente</button>
         </section>
 
-        <!-- 3. HISTORIAL -->
+        <!-- PESTAÑA 3: HISTORIAL -->
         <section class="tab-panel" id="tab-historial">
           <div class="panel-top-row">
             <span class="section-title">Historial de este agente</span>
@@ -192,7 +189,7 @@
           <div class="full-history-list" id="full-history-list"></div>
         </section>
 
-        <!-- 4. CONFIGURACIÓN GLOBAL DE IA Y VOZ -->
+        <!-- PESTAÑA 4: IA Y VOZ -->
         <section class="tab-panel" id="tab-ia">
           <div class="section-title">Conexión de IA (Global)</div>
 
@@ -265,12 +262,17 @@
 
           <span class="hint" id="ia-key-status"></span>
           <button type="button" class="btn btn-send full-width" id="btn-save-ia">Guardar configuración de IA</button>
+
+          <div class="ia-bottom-warning" role="note">
+            <span class="ia-warning-icon" aria-hidden="true">⚠</span>
+            <span>Advertencia: no compartas ninguna API key con nadie por seguridad.</span>
+          </div>
         </section>
       </div>
     </aside>
   </div>
 
-  <!-- PANEL LATERAL DE AYUDA -->
+  <!-- PANEL LATERAL DE AYUDA (?) -->
   <div class="help-backdrop" id="help-backdrop" hidden>
     <aside class="help-drawer" id="help-drawer" role="dialog" aria-modal="true" aria-labelledby="help-drawer-title">
       <div class="drawer-header">
@@ -282,22 +284,23 @@
 
       <div class="drawer-body help-drawer-body">
         <div class="help-warning">
-          <strong>Advertencia importante:</strong> No compartas tus API keys con nadie, no las publiques ni las dejes guardadas en dispositivos prestados o compartidos. Cada clave se guarda solo en el navegador de este dispositivo.
+          <strong>Advertencia:</strong> No compartas ninguna API key con nadie por seguridad, ni la dejes guardada en dispositivos ajenos o compartidos.
         </div>
 
         <section class="help-card">
           <h3>1. Cómo poner tus API Keys (IA y Fish Audio)</h3>
           <img class="help-img" src="ayuda-apikey.png" alt="Guía para colocar las API keys">
+          <span class="hint">Archivo esperado en la carpeta principal: <code>ayuda-apikey.png</code></span>
           <p><strong>Qué SÍ hacer:</strong></p>
           <ul>
-            <li>Abre <strong>Menú → IA y Voz</strong>, elige tu proveedor y pega tu API key en este equipo.</li>
-            <li>Si usas Fish Audio, activa <strong>Fish Audio API</strong> y pega tu clave y el Reference ID.</li>
-            <li>Toca <strong>Guardar configuración de IA</strong> y usa <strong>Borrar</strong> si pruebas en otro dispositivo.</li>
+            <li>Abre <strong>Menú → IA y Voz</strong>, elige tu proveedor y pega tu API key en este dispositivo.</li>
+            <li>Si usas Fish Audio, activa <strong>Fish Audio API</strong> y pega tu clave y Reference ID.</li>
+            <li>Toca <strong>Guardar configuración de IA</strong> y usa <strong>Borrar</strong> si pruebas en otro equipo.</li>
           </ul>
           <p><strong>Qué NO hacer:</strong></p>
           <ul>
-            <li>No compartas tus claves en chats, capturas de pantalla ni repositorios.</li>
-            <li>No dejes tu clave guardada en navegadores o equipos ajenos.</li>
+            <li>No compartas tus claves con nadie ni las pegues en chats o capturas públicas.</li>
+            <li>No dejes tu clave guardada en navegadores prestados.</li>
           </ul>
           <div class="help-links">
             <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer" class="btn btn-sm">Google AI Studio</a>
@@ -308,15 +311,16 @@
         <section class="help-card">
           <h3>2. Cómo poner tu avatar 2D (Novela Visual)</h3>
           <img class="help-img" src="ayuda-avatar.png" alt="Guía para subir imágenes del avatar 2D">
+          <span class="hint">Archivo esperado en la carpeta principal: <code>ayuda-avatar.png</code></span>
           <p><strong>Qué SÍ hacer:</strong></p>
           <ul>
             <li>Ve a <strong>Menú → Avatar</strong> y deja el modo en <strong>Novela Visual (Sprites 2D)</strong>.</li>
-            <li>Selecciona la emoción (empieza por <strong>Neutral</strong>), toca <strong>Subir</strong> y revisa la vista previa.</li>
+            <li>Elige la emoción (empieza por <strong>Neutral</strong>), toca <strong>Subir</strong> y revisa la vista previa.</li>
             <li>Guarda los cambios del agente para aplicar tu avatar.</li>
           </ul>
           <p><strong>Qué NO hacer:</strong></p>
           <ul>
-            <li>No subas archivos pesados si notas lentitud en el teléfono.</li>
+            <li>No subas imágenes demasiado pesadas si el teléfono va justo de memoria.</li>
             <li>No esperes aún animaciones 2D continuas ni modelos 3D hasta activar esos módulos más adelante.</li>
           </ul>
           <div class="help-links">
@@ -327,6 +331,7 @@
     </aside>
   </div>
 
+  <!-- PANTALLA DE SESIÓN CERRADA -->
   <div id="closed-screen">
     <p>Sesión cerrada para ahorrar recursos.</p>
     <button type="button" class="btn btn-send" id="btn-reabrir">Volver a abrir</button>
