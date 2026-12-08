@@ -24,7 +24,7 @@
   };
 
   const PROVIDER_DEFAULTS = {
-    gemini: { model: "gemini-2.5-flash", endpoint: "" },
+    gemini: { model: "gemini-3.5-lite", endpoint: "" },
     openai: { model: "gpt-4o-mini", endpoint: "https://api.openai.com/v1/chat/completions" },
     groq: { model: "llama-3.3-70b-versatile", endpoint: "https://api.groq.com/openai/v1/chat/completions" },
     openrouter: { model: "google/gemini-2.0-flash-001", endpoint: "https://openrouter.ai/api/v1/chat/completions" },
@@ -134,7 +134,7 @@
 
   // === ESTADO GLOBAL ===
   let iaConfig = {
-    provider: "gemini", endpoint: "", apiKey: "", model: "gemini-2.5-flash",
+    provider: "gemini", endpoint: "", apiKey: "", model: "gemini-3.5-lite",
     memory: 8, voiceMode: "off", fishUrl: "https://api.fish.audio/v1/tts", fishKey: "", fishId: ""
   };
 
