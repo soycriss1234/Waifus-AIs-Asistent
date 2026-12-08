@@ -6,6 +6,15 @@
     triste: "triste.png", enojada: "enojada.png"
   };
 
+  const BG_THEMES = {
+    azul:      { top: "#102038", mid: "#0b1526", bot: "#070d17", accent: "#4da3ff", border: "rgba(116, 185, 255, 0.42)" },
+    sakura:    { top: "#36152b", mid: "#1f0c1a", bot: "#11060e", accent: "#f472b6", border: "rgba(244, 114, 182, 0.42)" },
+    morado:    { top: "#241442", mid: "#150c29", bot: "#0b0617", accent: "#a78bfa", border: "rgba(167, 139, 250, 0.42)" },
+    esmeralda: { top: "#0d3024", mid: "#081f17", bot: "#04110c", accent: "#34d399", border: "rgba(52, 211, 153, 0.42)" },
+    atardecer: { top: "#381c12", mid: "#21100a", bot: "#120805", accent: "#fb923c", border: "rgba(251, 146, 60, 0.42)" },
+    amoled:    { top: "#14161c", mid: "#090a0d", bot: "#000000", accent: "#94a3b8", border: "rgba(148, 163, 184, 0.35)" }
+  };
+
   const AURA_POR_EMOCION = {
     neutral: "rgba(77, 163, 255, 0.32)", hablando: "rgba(77, 163, 255, 0.36)",
     alegre: "rgba(56, 189, 248, 0.38)", feliz: "rgba(250, 204, 21, 0.28)",
@@ -29,16 +38,14 @@
   const AGENTS_KEY = "ai_studio_agents_v1";
   const ACTIVE_KEY = "ai_studio_active_agent_v1";
 
-  // === BASE DE DATOS LOCAL (IndexedDB) PARA IMÁGENES ===
+  // === IndexedDB ===
   let db = null;
   function initDB() {
     return new Promise((resolve) => {
       const req = indexedDB.open("AIStudioMediaDB", 1);
       req.onupgradeneeded = (e) => {
         const database = e.target.result;
-        if (!database.objectStoreNames.contains("media")) {
-          database.createObjectStore("media");
-        }
+        if (!database.objectStoreNames.contains("media")) database.createObjectStore("media");
       };
       req.onsuccess = (e) => { db = e.target.result; resolve(); };
       req.onerror = () => resolve();
@@ -89,6 +96,7 @@
       personality: "Eres Miku Nakano, una asistente personal tranquila, amable, un poco tímida pero muy inteligente y dedicada. Hablas en español natural y ayudas al usuario en su día a día.",
       fishId: "",
       visualMode: "vn",
+      bgTheme: "azul",
       history: []
     }
   ];
@@ -106,7 +114,7 @@
   let audioPlayer = new Audio();
   let currentAudioUrl = null;
 
-  // === ELEMENTOS DOM ===
+  // === DOM ===
   const bgLayerEl = document.getElementById("bg-layer");
   const bgGridEl = document.getElementById("bg-grid");
   const imgEl = document.getElementById("agent-sprite");
@@ -120,6 +128,9 @@
   const statusDotEl = document.getElementById("status-dot");
   const drawerBackdrop = document.getElementById("drawer-backdrop");
   const micBtn = document.getElementById("btn-mic");
+  const previewImgEl = document.getElementById("sprite-preview-img");
+  const previewLabelEl = document.getElementById("sprite-preview-label");
+  const emoSelectEl = document.getElementById("sprite-emotion-select");
 
   function getActiveAgent() {
     return agents.find(a => a.id === activeAgentId) || agents[0];
@@ -150,13 +161,32 @@
     } catch (e) {}
   }
 
-  // === CARGA VISUAL DEL AGENTE ACTIVO ===
+  // === TEMA DE COLOR Y PREVISUALIZACIÓN ===
+  function aplicarTemaFondo(themeKey) {
+    const t = BG_THEMES[themeKey] || BG_THEMES.azul;
+    document.documentElement.style.setProperty("--bg-top", t.top);
+    document.documentElement.style.setProperty("--bg-mid", t.mid);
+    document.documentElement.style.setProperty("--bg-bot", t.bot);
+    document.documentElement.style.setProperty("--accent", t.accent);
+    document.documentElement.style.setProperty("--panel-border", t.border);
+
+    document.querySelectorAll(".swatch").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.theme === (themeKey || "azul"));
+    });
+  }
+
+  function actualizarPrevisualizacion() {
+    const emo = emoSelectEl.value || "neutral";
+    previewImgEl.src = activeSprites[emo] || activeSprites.neutral || DEFAULT_SPRITES.neutral;
+    previewLabelEl.textContent = emoSelectEl.options[emoSelectEl.selectedIndex]?.text || emo;
+  }
+
   async function cargarVisualesAgente() {
     const ag = getActiveAgent();
     nameBadgeEl.textContent = ag.name;
     inputEl.placeholder = "Escríbele a " + ag.name + "...";
+    aplicarTemaFondo(ag.bgTheme || "azul");
 
-    // Fondo personalizado
     const bgData = await dbGet(ag.id + "_bg");
     if (bgData) {
       bgLayerEl.style.backgroundImage = `url(${bgData})`;
@@ -168,31 +198,25 @@
       bgGridEl.style.display = "block";
     }
 
-    // Sprites personalizados o por defecto
     activeSprites = {};
     const emociones = Object.keys(DEFAULT_SPRITES);
     let customNeutral = await dbGet(ag.id + "_sprite_neutral");
 
     for (const emo of emociones) {
       const custom = await dbGet(ag.id + "_sprite_" + emo);
-      if (custom) {
-        activeSprites[emo] = custom;
-      } else if (customNeutral) {
-        activeSprites[emo] = customNeutral;
-      } else {
-        activeSprites[emo] = DEFAULT_SPRITES[emo];
-      }
+      if (custom) activeSprites[emo] = custom;
+      else if (customNeutral) activeSprites[emo] = customNeutral;
+      else activeSprites[emo] = DEFAULT_SPRITES[emo];
     }
 
     ponerSprite("neutral");
+    actualizarPrevisualizacion();
     renderizarHistorialCorto();
     renderizarHistorialCompleto();
   }
 
   imgEl.onerror = function () {
-    if (activeSprites.neutral && imgEl.src !== activeSprites.neutral) {
-      imgEl.src = activeSprites.neutral;
-    }
+    if (activeSprites.neutral && imgEl.src !== activeSprites.neutral) imgEl.src = activeSprites.neutral;
   };
 
   function renderizarHistorialCorto() {
@@ -235,7 +259,20 @@
     renderizarHistorialCompleto();
   }
 
-  // === ANIMACIONES, BOCA Y AUDIO SINCRONIZADO ===
+  function iniciarNuevoChat() {
+    const ag = getActiveAgent();
+    if (ag.history && ag.history.length > 0) {
+      if (!confirm(`¿Iniciar un nuevo chat con ${ag.name}? Se limpiará la conversación actual.`)) return;
+    }
+    detenerTodoAudioYTexto();
+    ag.history = [];
+    guardarAgentes();
+    renderizarHistorialCorto();
+    renderizarHistorialCompleto();
+    escribirTexto(`¡Listo! Empezamos una nueva conversación. ¿Qué necesitas?`, "alegre", true);
+  }
+
+  // === ANIMACIONES, BOCA Y AUDIO ===
   function normalizarEstado(valor) {
     if (!valor) return "neutral";
     const v = valor.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
@@ -502,6 +539,8 @@
     document.getElementById("ag-personality").value = ag.personality || "";
     document.getElementById("ag-fish-id").value = ag.fishId || "";
     document.getElementById("ag-visual-mode").value = ag.visualMode || "vn";
+    aplicarTemaFondo(ag.bgTheme || "azul");
+    actualizarPrevisualizacion();
   }
 
   function poblarFormularioIA() {
@@ -533,7 +572,6 @@
     drawerBackdrop.classList.remove("open");
   }
 
-  // Leer imagen como Base64 para IndexedDB
   function leerArchivoImagen(file) {
     return new Promise((resolve) => {
       const reader = new FileReader();
@@ -544,6 +582,7 @@
 
   // === EVENTOS ===
   document.getElementById("btn-menu").addEventListener("click", abrirMenu);
+  document.getElementById("btn-new-chat").addEventListener("click", iniciarNuevoChat);
   document.getElementById("btn-close-drawer").addEventListener("click", cerrarMenu);
   drawerBackdrop.addEventListener("click", (e) => { if (e.target === drawerBackdrop) cerrarMenu(); });
 
@@ -556,6 +595,21 @@
     });
   });
 
+  // Selector de colores nativos
+  document.querySelectorAll(".swatch").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const theme = btn.dataset.theme;
+      const ag = getActiveAgent();
+      ag.bgTheme = theme;
+      guardarAgentes();
+      await dbDelete(ag.id + "_bg");
+      await cargarVisualesAgente();
+    });
+  });
+
+  // Previsualización al cambiar emoción
+  emoSelectEl.addEventListener("change", actualizarPrevisualizacion);
+
   document.getElementById("btn-new-agent").addEventListener("click", async () => {
     const nombre = prompt("Nombre del nuevo agente (ej. Alya, Jarvis):");
     if (!nombre || !nombre.trim()) return;
@@ -566,11 +620,11 @@
       personality: `Eres ${nombre.trim()}, un asistente inteligente y amable que responde en español natural.`,
       fishId: "",
       visualMode: "vn",
+      bgTheme: "azul",
       history: []
     };
     agents.push(nuevo);
     await cambiarAgenteActivo(nuevo.id);
-    // Cambia a la pestaña Avatar para configurarlo
     document.querySelector('[data-tab="tab-personalizar"]').click();
   });
 
@@ -604,7 +658,7 @@
   document.getElementById("upload-sprite").addEventListener("change", async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    const emo = document.getElementById("sprite-emotion-select").value;
+    const emo = emoSelectEl.value;
     const dataUrl = await leerArchivoImagen(file);
     await dbSet(getActiveAgent().id + "_sprite_" + emo, dataUrl);
     await cargarVisualesAgente();
@@ -620,14 +674,7 @@
     await cargarVisualesAgente();
   });
 
-  document.getElementById("btn-clear-history").addEventListener("click", () => {
-    detenerTodoAudioYTexto();
-    getActiveAgent().history = [];
-    guardarAgentes();
-    renderizarHistorialCorto();
-    renderizarHistorialCompleto();
-    escribirTexto("Historial limpio. ¿De qué hablamos ahora?", "alegre", true);
-  });
+  document.getElementById("btn-clear-history").addEventListener("click", iniciarNuevoChat);
 
   document.getElementById("cfg-provider").addEventListener("change", (e) => {
     const def = PROVIDER_DEFAULTS[e.target.value];
@@ -727,3 +774,4 @@
     }
   })();
 })();
+ 
