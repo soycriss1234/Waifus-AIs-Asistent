@@ -35,8 +35,58 @@
   const REGLA_EMOCIONES = "\n\nREGLA OBLIGATORIA: Empieza SIEMPRE tu respuesta con exactamente una emoción entre corchetes de esta lista: [neutral], [alegre], [feliz], [enamorada], [verguenza], [pensando], [sorpresa], [triste], [enojada]. Responde de forma natural, breve y sin usar asteriscos ni markdown.";
 
   const CFG_KEY = "ai_studio_ia_cfg_v1";
+  const IA_KEY_STORAGE = "ai_studio_ia_apikey_v1";
+  const FISH_KEY_STORAGE = "ai_studio_fish_apikey_v1";
   const AGENTS_KEY = "ai_studio_agents_v1";
   const ACTIVE_KEY = "ai_studio_active_agent_v1";
+
+  // === ALMACENAMIENTO SEGURO DE API KEYS ===
+  function guardarClaveSegura(storageKey, rawValue) {
+    if (typeof rawValue !== "string") return false;
+    const limpia = rawValue.trim();
+    if (!limpia) {
+      borrarClaveSegura(storageKey);
+      return false;
+    }
+    try {
+      window.localStorage.setItem(storageKey, limpia);
+      return true;
+    } catch (e) {
+      console.warn("No se pudo guardar la clave en localStorage:", e);
+      return false;
+    }
+  }
+
+  function leerClaveSegura(storageKey) {
+    try {
+      const val = window.localStorage.getItem(storageKey);
+      if (!val) return "";
+      return val.trim();
+    } catch (e) {
+      console.warn("No se pudo leer la clave desde localStorage:", e);
+      return "";
+    }
+  }
+
+  function borrarClaveSegura(storageKey) {
+    try {
+      window.localStorage.removeItem(storageKey);
+    } catch (e) {
+      console.warn("No se pudo borrar la clave de localStorage:", e);
+    }
+  }
+
+  function obtenerApiKeyActual() {
+    const desdeStorage = leerClaveSegura(IA_KEY_STORAGE);
+    if (desdeStorage) return desdeStorage;
+    return (iaConfig.apiKey || "").trim();
+  }
+
+  function obtenerFishKeyActual() {
+    const desdeStorage = leerClaveSegura(FISH_KEY_STORAGE);
+    if (desdeStorage) return desdeStorage;
+    return (iaConfig.fishKey || "").trim();
+  }
 
   // === IndexedDB ===
   let db = null;
@@ -140,7 +190,19 @@
   function cargarDatos() {
     try {
       const c = localStorage.getItem(CFG_KEY);
-      if (c) iaConfig = Object.assign(iaConfig, JSON.parse(c));
+      if (c) {
+        const parsedCfg = JSON.parse(c);
+        iaConfig = Object.assign(iaConfig, parsedCfg);
+        if (parsedCfg.apiKey && !leerClaveSegura(IA_KEY_STORAGE)) {
+          guardarClaveSegura(IA_KEY_STORAGE, parsedCfg.apiKey);
+        }
+        if (parsedCfg.fishKey && !leerClaveSegura(FISH_KEY_STORAGE)) {
+          guardarClaveSegura(FISH_KEY_STORAGE, parsedCfg.fishKey);
+        }
+      }
+      iaConfig.apiKey = leerClaveSegura(IA_KEY_STORAGE);
+      iaConfig.fishKey = leerClaveSegura(FISH_KEY_STORAGE);
+
       const a = localStorage.getItem(AGENTS_KEY);
       if (a) {
         const parsed = JSON.parse(a);
@@ -152,7 +214,12 @@
   }
 
   function guardarIA() {
-    try { localStorage.setItem(CFG_KEY, JSON.stringify(iaConfig)); } catch (e) {}
+    try {
+      const cfgSinClaves = Object.assign({}, iaConfig, { apiKey: "", fishKey: "" });
+      localStorage.setItem(CFG_KEY, JSON.stringify(cfgSinClaves));
+      guardarClaveSegura(IA_KEY_STORAGE, iaConfig.apiKey);
+      guardarClaveSegura(FISH_KEY_STORAGE, iaConfig.fishKey);
+    } catch (e) {}
   }
 
   function guardarAgentes() {
@@ -408,14 +475,15 @@
   }
 
   async function prepararAudioFish(texto, fishId) {
-    if (iaConfig.voiceMode !== "fish" || !iaConfig.fishKey || !iaConfig.fishUrl) return null;
+    const fishKeyActual = obtenerFishKeyActual();
+    if (iaConfig.voiceMode !== "fish" || !fishKeyActual || !iaConfig.fishUrl) return null;
     try {
       const bodyData = { text: texto, format: "mp3" };
       if (fishId) bodyData.reference_id = fishId.trim();
       const resp = await fetch(iaConfig.fishUrl.trim(), {
         method: "POST",
         headers: {
-          "Authorization": "Bearer " + iaConfig.fishKey.trim(),
+          "Authorization": "Bearer " + fishKeyActual,
           "Content-Type": "application/json"
         },
         body: JSON.stringify(bodyData)
@@ -447,7 +515,8 @@
 
   // === CONSULTA UNIVERSAL A IA ===
   async function consultarIA() {
-    if (!iaConfig.apiKey.trim()) {
+    const apiKeyActual = obtenerApiKeyActual();
+    if (!apiKeyActual) {
       return "[pensando] Aún no has configurado tu API Key. Abre el Menú → pestaña «IA y Voz» para pegarla.";
     }
     const ag = getActiveAgent();
@@ -457,7 +526,7 @@
 
     if (iaConfig.provider === "gemini") {
       const modelo = (iaConfig.model || "gemini-2.5-flash").trim();
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent?key=${encodeURIComponent(iaConfig.apiKey.trim())}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent?key=${encodeURIComponent(apiKeyActual)}`;
       const contents = contexto.map(m => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] }));
       const resp = await fetch(url, {
         method: "POST",
@@ -474,7 +543,7 @@
       contexto.forEach(m => messages.push({ role: m.role === "user" ? "user" : "assistant", content: m.text }));
       const resp = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + iaConfig.apiKey.trim() },
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKeyActual },
         body: JSON.stringify({ model: modelo, messages })
       });
       const data = await resp.json();
@@ -566,17 +635,33 @@
     actualizarPrevisualizacion();
   }
 
+  function actualizarEstadoClaves(mensaje = "") {
+    const statusEl = document.getElementById("ia-key-status");
+    if (!statusEl) return;
+    const tieneIa = Boolean(leerClaveSegura(IA_KEY_STORAGE));
+    const tieneFish = Boolean(leerClaveSegura(FISH_KEY_STORAGE));
+    const resumen = `IA: ${tieneIa ? "guardada aquí" : "sin clave"} · Fish Audio: ${tieneFish ? "guardada aquí" : "sin clave"}`;
+    statusEl.textContent = mensaje ? `${mensaje} (${resumen})` : resumen;
+  }
+
+  function ocultarInputClave() {
+    const el = document.getElementById("cfg-apikey");
+    if (el) el.type = "password";
+  }
+
   function poblarFormularioIA() {
+    ocultarInputClave();
     document.getElementById("cfg-provider").value = iaConfig.provider;
     document.getElementById("cfg-endpoint").value = iaConfig.endpoint || PROVIDER_DEFAULTS[iaConfig.provider]?.endpoint || "";
-    document.getElementById("cfg-apikey").value = iaConfig.apiKey;
+    document.getElementById("cfg-apikey").value = leerClaveSegura(IA_KEY_STORAGE);
     document.getElementById("cfg-model").value = iaConfig.model;
     document.getElementById("cfg-memory").value = iaConfig.memory;
     document.getElementById("cfg-voice-mode").value = iaConfig.voiceMode;
     document.getElementById("cfg-fish-url").value = iaConfig.fishUrl;
-    document.getElementById("cfg-fish-key").value = iaConfig.fishKey;
+    document.getElementById("cfg-fish-key").value = leerClaveSegura(FISH_KEY_STORAGE);
     document.getElementById("cfg-fish-id").value = iaConfig.fishId || "";
     actualizarVisibilidadIA();
+    actualizarEstadoClaves();
   }
 
   function actualizarVisibilidadIA() {
@@ -593,6 +678,7 @@
   }
 
   function cerrarMenu() {
+    ocultarInputClave();
     drawerBackdrop.classList.remove("open");
   }
 
@@ -723,6 +809,21 @@
     el.type = (el.type === "password") ? "text" : "password";
   });
 
+  document.getElementById("btn-clear-apikey").addEventListener("click", () => {
+    borrarClaveSegura(IA_KEY_STORAGE);
+    iaConfig.apiKey = "";
+    document.getElementById("cfg-apikey").value = "";
+    ocultarInputClave();
+    actualizarEstadoClaves("Clave de IA borrada");
+  });
+
+  document.getElementById("btn-clear-fish-key").addEventListener("click", () => {
+    borrarClaveSegura(FISH_KEY_STORAGE);
+    iaConfig.fishKey = "";
+    document.getElementById("cfg-fish-key").value = "";
+    actualizarEstadoClaves("Clave de Fish Audio borrada");
+  });
+
   document.getElementById("btn-save-ia").addEventListener("click", () => {
     iaConfig.provider = document.getElementById("cfg-provider").value;
     iaConfig.endpoint = document.getElementById("cfg-endpoint").value.trim();
@@ -734,6 +835,7 @@
     iaConfig.fishKey = document.getElementById("cfg-fish-key").value.trim();
     iaConfig.fishId = document.getElementById("cfg-fish-id").value.trim();
     guardarIA();
+    ocultarInputClave();
     cerrarMenu();
     escribirTexto("Configuración de IA guardada.", "feliz", true);
   });
@@ -799,7 +901,7 @@
     await initDB();
     cargarDatos();
     await cargarVisualesAgente();
-    if (!iaConfig.apiKey) {
+    if (!obtenerApiKeyActual()) {
       escribirTexto("¡Bienvenido! Abre el Menú → «IA y Voz» para pegar tu API Key y empezar.", "alegre", true);
     } else {
       escribirTexto(`¡Hola! Soy ${getActiveAgent().name}. ¿En qué trabajamos hoy?`, "alegre", true);
