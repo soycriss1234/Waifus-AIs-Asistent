@@ -178,6 +178,9 @@
   const closedScreenEl = document.getElementById("closed-screen");
   const statusDotEl = document.getElementById("status-dot");
   const drawerBackdrop = document.getElementById("drawer-backdrop");
+  const helpBtnEl = document.getElementById("btn-help");
+  const helpBackdropEl = document.getElementById("help-backdrop");
+  const closeHelpBtnEl = document.getElementById("btn-close-help");
   const micBtn = document.getElementById("btn-mic");
   const previewImgEl = document.getElementById("sprite-preview-img");
   const previewLabelEl = document.getElementById("sprite-preview-label");
@@ -525,7 +528,7 @@
     const systemPrompt = (ag.personality || "").trim() + REGLA_EMOCIONES;
 
     if (iaConfig.provider === "gemini") {
-      const modelo = (iaConfig.model || "gemini-2.5-flash").trim();
+      const modelo = (iaConfig.model || "gemini-3.5-lite").trim();
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent?key=${encodeURIComponent(apiKeyActual)}`;
       const contents = contexto.map(m => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] }));
       const resp = await fetch(url, {
@@ -670,6 +673,7 @@
   }
 
   function abrirMenu() {
+    cerrarAyuda();
     renderizarListaAgentes();
     poblarFormularioAgente();
     poblarFormularioIA();
@@ -682,6 +686,25 @@
     drawerBackdrop.classList.remove("open");
   }
 
+  function abrirAyuda() {
+    if (!helpBackdropEl) return;
+    cerrarMenu();
+    helpBackdropEl.hidden = false;
+    requestAnimationFrame(() => {
+      helpBackdropEl.classList.add("open");
+    });
+  }
+
+  function cerrarAyuda() {
+    if (!helpBackdropEl) return;
+    helpBackdropEl.classList.remove("open");
+    setTimeout(() => {
+      if (!helpBackdropEl.classList.contains("open")) {
+        helpBackdropEl.hidden = true;
+      }
+    }, 250);
+  }
+
   function leerArchivoImagen(file) {
     return new Promise((resolve) => {
       const reader = new FileReader();
@@ -692,38 +715,24 @@
 
   // === EVENTOS ===
   document.getElementById("btn-menu").addEventListener("click", abrirMenu);
+  if (helpBtnEl) helpBtnEl.addEventListener("click", abrirAyuda);
+  if (closeHelpBtnEl) closeHelpBtnEl.addEventListener("click", cerrarAyuda);
+  if (helpBackdropEl) {
+    helpBackdropEl.addEventListener("click", (e) => {
+      if (e.target === helpBackdropEl) cerrarAyuda();
+    });
+  }
+
+  document.querySelectorAll(".help-img").forEach(img => {
+    img.onerror = () => {
+      img.style.display = "none";
+    };
+  });
+
   document.getElementById("btn-new-chat").addEventListener("click", iniciarNuevoChat);
   document.getElementById("btn-close-drawer").addEventListener("click", cerrarMenu);
   drawerBackdrop.addEventListener("click", (e) => { if (e.target === drawerBackdrop) cerrarMenu(); });
-  const sideHelpBtn = document.getElementById("btn-side-help");
-  const helpBackdropEl = document.getElementById("help-backdrop");
-  const closeHelpBtn = document.getElementById("btn-close-help");
 
-  function abrirAyudaLateral() {
-    if (!helpBackdropEl) return;
-    helpBackdropEl.hidden = false;
-    requestAnimationFrame(() => {
-      helpBackdropEl.classList.add("open");
-    });
-  }
-
-  function cerrarAyudaLateral() {
-    if (!helpBackdropEl) return;
-    helpBackdropEl.classList.remove("open");
-    setTimeout(() => {
-      if (!helpBackdropEl.classList.contains("open")) {
-        helpBackdropEl.hidden = true;
-      }
-    }, 250);
-  }
-
-  if (sideHelpBtn) sideHelpBtn.addEventListener("click", abrirAyudaLateral);
-  if (closeHelpBtn) closeHelpBtn.addEventListener("click", cerrarAyudaLateral);
-  if (helpBackdropEl) {
-    helpBackdropEl.addEventListener("click", (e) => {
-      if (e.target === helpBackdropEl) cerrarAyudaLateral();
-    });
-  }
   document.querySelectorAll(".tab-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
@@ -736,7 +745,6 @@
     });
   });
 
-  // Selector de colores nativos (aplicación inmediata)
   document.getElementById("color-swatches").addEventListener("click", (e) => {
     const btn = e.target.closest(".swatch");
     if (!btn) return;
@@ -749,7 +757,6 @@
     dbDelete(ag.id + "_bg");
   });
 
-  // Previsualización inmediata al cambiar el selector de emoción
   emoSelectEl.addEventListener("change", actualizarPrevisualizacion);
   emoSelectEl.addEventListener("input", actualizarPrevisualizacion);
 
@@ -891,19 +898,8 @@
     verificarFinHabla();
   });
 
-    const helpToggleBtn = document.getElementById("btn-toggle-help");
-  const helpBoxEl = document.getElementById("help-keys-box");
-  if (helpToggleBtn && helpBoxEl) {
-    helpToggleBtn.addEventListener("click", () => {
-      const seraVisible = helpBoxEl.hidden;
-      helpBoxEl.hidden = !seraVisible;
-      helpToggleBtn.setAttribute("aria-expanded", String(seraVisible));
-      helpToggleBtn.textContent = seraVisible ? "Ocultar ayuda" : "Ayuda";
-    });
-  }
   document.getElementById("chat-form").addEventListener("submit", enviarMensaje);
 
-  // Micrófono
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (SpeechRecognition) {
     const recognition = new SpeechRecognition();
@@ -922,7 +918,6 @@
     micBtn.style.display = "none";
   }
 
-  // Parpadeo automático
   setInterval(() => {
     if (sesionActiva && estadoActual === "neutral" && !estaEscribiendo && !estaHablandoAudio) {
       ponerSprite("parpadeo");
@@ -934,7 +929,6 @@
     }
   }, 4200);
 
-  // Arranque
   (async function start() {
     await initDB();
     cargarDatos();
