@@ -863,6 +863,16 @@
     verificarFinHabla();
   });
 
+    const helpToggleBtn = document.getElementById("btn-toggle-help");
+  const helpBoxEl = document.getElementById("help-keys-box");
+  if (helpToggleBtn && helpBoxEl) {
+    helpToggleBtn.addEventListener("click", () => {
+      const seraVisible = helpBoxEl.hidden;
+      helpBoxEl.hidden = !seraVisible;
+      helpToggleBtn.setAttribute("aria-expanded", String(seraVisible));
+      helpToggleBtn.textContent = seraVisible ? "Ocultar ayuda" : "Ayuda";
+    });
+  }
   document.getElementById("chat-form").addEventListener("submit", enviarMensaje);
 
   // Micrófono
