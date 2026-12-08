@@ -543,7 +543,38 @@ html, body {
   text-align: center;
   padding: 20px;
 }
+/* === AJUSTES PARA BOTONES BORRAR Y ESTADO DE API KEYS === */
+.key-row input {
+  flex: 1;
+  min-width: 0;
+}
 
+.key-row .btn-icon,
+.key-row .btn-sm {
+  flex-shrink: 0;
+}
+
+#btn-clear-apikey,
+#btn-clear-fish-key {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.36);
+  color: #fecaca;
+}
+
+#btn-clear-apikey:hover,
+#btn-clear-fish-key:hover {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: rgba(239, 68, 68, 0.55);
+  color: #ffffff;
+}
+
+#ia-key-status {
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(16, 28, 46, 0.55);
+  border: 1px solid rgba(116, 185, 255, 0.16);
+  color: var(--text-muted);
+}
 @keyframes respirar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes saltoAlegre { 0% { transform: translateY(0) scale(1); } 40% { transform: translateY(-11px) scale(1.02); } 75% { transform: translateY(2px) scale(0.99); } 100% { transform: translateY(0) scale(1); } }
 @keyframes saltoSorpresa { 0% { transform: translateY(0) scale(1); } 45% { transform: translateY(-10px) scale(1.03); } 100% { transform: translateY(0) scale(1); } }
