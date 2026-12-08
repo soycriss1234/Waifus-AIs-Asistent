@@ -310,5 +310,83 @@
   </div>
 
   <script src="app.js"></script>
+
+  <!-- BOTÓN LATERAL FIJO DE AYUDA -->
+  <button type="button" class="help-side-btn" id="btn-side-help" title="Guía rápida de Ayuda" aria-label="Abrir guía de ayuda">
+    <span>Ayuda</span>
+  </button>
+
+  <!-- PANEL LATERAL DE AYUDA (IMÁGENES + VIDEOS + QUÉ HACER Y QUÉ NO) -->
+  <div class="help-backdrop" id="help-backdrop" hidden>
+    <aside class="help-drawer" id="help-drawer" role="dialog" aria-modal="true" aria-labelledby="help-drawer-title">
+      <div class="drawer-header">
+        <h2 id="help-drawer-title">Guía de Ayuda</h2>
+        <button type="button" class="btn btn-icon" id="btn-close-help" title="Cerrar ayuda">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="drawer-body help-drawer-body">
+        <!-- SECCIÓN 1: API KEYS (IA Y FISH AUDIO) -->
+        <section class="help-card">
+          <h3>1. Cómo poner tus API Keys (IA y Fish Audio)</h3>
+          <img class="help-img" src="ayuda-apikey.png" alt="Ejemplo de dónde pegar la API Key en IA y Voz">
+          <span class="hint">Coloca tu imagen <code>ayuda-apikey.png</code> en la carpeta del proyecto (o cambia su ruta).</span>
+
+          <p><strong>Qué SÍ hacer:</strong></p>
+          <ul>
+            <li>Abre <strong>Menú → IA y Voz</strong>, elige tu proveedor (por ejemplo Gemini) y pega tu API Key en este dispositivo.</li>
+            <li>Si usas voz con Fish Audio, activa <strong>Fish Audio API</strong> y pega tu clave y el ID de voz.</li>
+            <li>Toca <strong>Guardar configuración de IA</strong> y usa <strong>Borrar</strong> si pruebas en un equipo prestado.</li>
+          </ul>
+
+          <p><strong>Qué NO hacer:</strong></p>
+          <ul>
+            <li>No dejes tus claves guardadas en celulares o PCs compartidos/prestados.</li>
+            <li>No subas tus claves a GitHub ni las muestres en capturas o transmisiones.</li>
+            <li>No asumas que se cifran: quedan guardadas en el <code>localStorage</code> de este navegador.</li>
+          </ul>
+
+          <div class="help-links">
+            <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer" class="btn btn-sm">
+              Obtener clave en Google AI Studio
+            </a>
+            <!-- Cambia este enlace por tu video tutorial favorito cuando gustes -->
+            <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" class="btn btn-sm">
+              Ver video: Configurar API Key
+            </a>
+          </div>
+        </section>
+
+        <!-- SECCIÓN 2: AVATAR 2D (NOVELA VISUAL) -->
+        <section class="help-card">
+          <h3>2. Cómo poner tu avatar 2D (Novela Visual)</h3>
+          <img class="help-img" src="ayuda-avatar.png" alt="Ejemplo de cómo subir sprites por emoción en Avatar">
+          <span class="hint">Coloca tu imagen <code>ayuda-avatar.png</code> en la carpeta del proyecto (o cambia su ruta).</span>
+
+          <p><strong>Qué SÍ hacer:</strong></p>
+          <ul>
+            <li>Ve a <strong>Menú → Avatar</strong> y mantén el modo <strong>Novela Visual (Sprites 2D)</strong>.</li>
+            <li>Selecciona la emoción (empieza por <strong>Neutral (Principal)</strong>), pulsa <strong>Subir</strong> y revisa la vista previa.</li>
+            <li>Guarda los cambios del agente para aplicar tu diseño.</li>
+          </ul>
+
+          <p><strong>Qué NO hacer:</strong></p>
+          <ul>
+            <li>No subas imágenes demasiado pesadas si notas lentitud en el teléfono.</li>
+            <li>No esperes aún animaciones 2D continuas o modelos 3D hasta activar esos módulos más adelante.</li>
+          </ul>
+
+          <div class="help-links">
+            <!-- Cambia este enlace por tu video tutorial de sprites / novela visual -->
+            <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" class="btn btn-sm">
+              Ver video: Personalizar avatar 2D
+            </a>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+  
 </body>
 </html>
