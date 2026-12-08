@@ -21,6 +21,10 @@
         <span>Menú</span>
       </button>
       <div class="top-actions">
+        <button type="button" class="btn" id="btn-new-chat" title="Iniciar nuevo chat">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Nuevo chat</span>
+        </button>
         <button type="button" class="btn btn-close btn-icon" id="btn-cerrar" title="Cerrar sesión">
           <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
@@ -116,20 +120,38 @@
             </select>
           </div>
 
-          <div class="section-title">Fondo e Imágenes (Local)</div>
+          <div class="section-title">Fondo y Colores Nativos</div>
           <div class="field">
-            <label>Fondo personalizado</label>
-            <div class="row-actions">
-              <label class="btn btn-sm file-btn">
-                Elegir fondo
-                <input type="file" id="upload-bg" accept="image/*" hidden>
-              </label>
-              <button type="button" class="btn btn-sm" id="btn-reset-bg">Usar original</button>
+            <label>Color de fondo</label>
+            <div class="color-swatches" id="color-swatches">
+              <button type="button" class="swatch" data-theme="azul" title="Azul Noche" style="background: linear-gradient(135deg, #1d4ed8, #0b1526);"></button>
+              <button type="button" class="swatch" data-theme="sakura" title="Rosa Sakura" style="background: linear-gradient(135deg, #db2777, #1c0b16);"></button>
+              <button type="button" class="swatch" data-theme="morado" title="Morado Neón" style="background: linear-gradient(135deg, #7c3aed, #120a24);"></button>
+              <button type="button" class="swatch" data-theme="esmeralda" title="Esmeralda" style="background: linear-gradient(135deg, #059669, #061c15);"></button>
+              <button type="button" class="swatch" data-theme="atardecer" title="Atardecer" style="background: linear-gradient(135deg, #ea580c, #1f0e08);"></button>
+              <button type="button" class="swatch" data-theme="amoled" title="Negro Puro" style="background: linear-gradient(135deg, #334155, #000000);"></button>
             </div>
           </div>
 
           <div class="field">
-            <label>Imagen del Avatar por emoción</label>
+            <label>O sube una imagen de fondo</label>
+            <div class="row-actions">
+              <label class="btn btn-sm file-btn">
+                Elegir imagen
+                <input type="file" id="upload-bg" accept="image/*" hidden>
+              </label>
+              <button type="button" class="btn btn-sm" id="btn-reset-bg">Quitar imagen</button>
+            </div>
+          </div>
+
+          <div class="section-title">Imágenes del Avatar</div>
+          <div class="sprite-preview-box">
+            <img id="sprite-preview-img" src="neutral.png" alt="Previsualización">
+            <span class="preview-label" id="sprite-preview-label">Neutral</span>
+          </div>
+
+          <div class="field">
+            <label>Cambiar imagen por emoción</label>
             <div class="row-actions">
               <select id="sprite-emotion-select">
                 <option value="neutral">Neutral (Principal)</option>
@@ -149,7 +171,7 @@
                 <input type="file" id="upload-sprite" accept="image/*" hidden>
               </label>
             </div>
-            <span class="hint">Si solo subes la imagen "Neutral", el agente usará esa como fija.</span>
+            <span class="hint">Si solo subes "Neutral", el agente usará esa como imagen fija.</span>
             <button type="button" class="btn btn-sm" id="btn-reset-sprites" style="margin-top:6px;">Restaurar imágenes de fábrica</button>
           </div>
 
@@ -242,3 +264,4 @@
   <script src="app.js"></script>
 </body>
 </html>
+
