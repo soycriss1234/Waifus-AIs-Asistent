@@ -695,7 +695,35 @@
   document.getElementById("btn-new-chat").addEventListener("click", iniciarNuevoChat);
   document.getElementById("btn-close-drawer").addEventListener("click", cerrarMenu);
   drawerBackdrop.addEventListener("click", (e) => { if (e.target === drawerBackdrop) cerrarMenu(); });
+  const sideHelpBtn = document.getElementById("btn-side-help");
+  const helpBackdropEl = document.getElementById("help-backdrop");
+  const closeHelpBtn = document.getElementById("btn-close-help");
 
+  function abrirAyudaLateral() {
+    if (!helpBackdropEl) return;
+    helpBackdropEl.hidden = false;
+    requestAnimationFrame(() => {
+      helpBackdropEl.classList.add("open");
+    });
+  }
+
+  function cerrarAyudaLateral() {
+    if (!helpBackdropEl) return;
+    helpBackdropEl.classList.remove("open");
+    setTimeout(() => {
+      if (!helpBackdropEl.classList.contains("open")) {
+        helpBackdropEl.hidden = true;
+      }
+    }, 250);
+  }
+
+  if (sideHelpBtn) sideHelpBtn.addEventListener("click", abrirAyudaLateral);
+  if (closeHelpBtn) closeHelpBtn.addEventListener("click", cerrarAyudaLateral);
+  if (helpBackdropEl) {
+    helpBackdropEl.addEventListener("click", (e) => {
+      if (e.target === helpBackdropEl) cerrarAyudaLateral();
+    });
+  }
   document.querySelectorAll(".tab-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
