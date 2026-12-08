@@ -1,4 +1,5 @@
 (function () {
+  // === 1. CONSTANTES Y CONFIGURACIÓN POR DEFECTO ===
   const DEFAULT_SPRITES = {
     neutral: "neutral.png", hablando: "hablando.png", parpadeo: "parpadeo.png",
     alegre: "alegre.png", feliz: "feliz.png", enamorada: "enamorada.png",
@@ -40,7 +41,7 @@
   const AGENTS_KEY = "ai_studio_agents_v1";
   const ACTIVE_KEY = "ai_studio_active_agent_v1";
 
-  // === ALMACENAMIENTO SEGURO DE API KEYS ===
+  // === 2. ALMACENAMIENTO SEGURO DE API KEYS ===
   function guardarClaveSegura(storageKey, rawValue) {
     if (typeof rawValue !== "string") return false;
     const limpia = rawValue.trim();
@@ -88,7 +89,7 @@
     return (iaConfig.fishKey || "").trim();
   }
 
-  // === IndexedDB ===
+  // === 3. INDEXEDDB PARA IMÁGENES ===
   let db = null;
   function initDB() {
     return new Promise((resolve) => {
@@ -132,7 +133,7 @@
     });
   }
 
-  // === ESTADO GLOBAL ===
+  // === 4. ESTADO DE LA APLICACIÓN ===
   let iaConfig = {
     provider: "gemini", endpoint: "", apiKey: "", model: "gemini-3.5-lite",
     memory: 8, voiceMode: "off", fishUrl: "https://api.fish.audio/v1/tts", fishKey: "", fishId: ""
@@ -165,7 +166,7 @@
   let audioPlayer = new Audio();
   let currentAudioUrl = null;
 
-  // === DOM ===
+  // === 5. REFERENCIAS DEL DOM ===
   const bgLayerEl = document.getElementById("bg-layer");
   const bgGridEl = document.getElementById("bg-grid");
   const imgEl = document.getElementById("agent-sprite");
@@ -186,6 +187,7 @@
   const previewLabelEl = document.getElementById("sprite-preview-label");
   const emoSelectEl = document.getElementById("sprite-emotion-select");
 
+  // === 6. PERSISTENCIA Y VISUALES DEL AGENTE ===
   function getActiveAgent() {
     return agents.find(a => a.id === activeAgentId) || agents[0];
   }
@@ -232,7 +234,6 @@
     } catch (e) {}
   }
 
-  // === TEMA DE COLOR Y PREVISUALIZACIÓN ===
   function aplicarTemaFondo(themeKey) {
     const key = BG_THEMES[themeKey] ? themeKey : "azul";
     const t = BG_THEMES[key];
@@ -307,6 +308,7 @@
     if (activeSprites.neutral && imgEl.src !== activeSprites.neutral) imgEl.src = activeSprites.neutral;
   };
 
+  // === 7. HISTORIAL Y CHAT ===
   function renderizarHistorialCorto() {
     const ag = getActiveAgent();
     historyEl.innerHTML = "";
@@ -360,7 +362,7 @@
     escribirTexto(`¡Listo! Empezamos una nueva conversación. ¿Qué necesitas?`, "alegre", true);
   }
 
-  // === ANIMACIONES, BOCA Y AUDIO ===
+  // === 8. ANIMACIONES, TEXTO Y VOZ ===
   function normalizarEstado(valor) {
     if (!valor) return "neutral";
     const v = valor.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
@@ -464,7 +466,6 @@
     }, 22);
   }
 
-  // === VOZ ===
   function hablarNavegador(texto) {
     if (!("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
@@ -516,7 +517,7 @@
     }
   }
 
-  // === CONSULTA UNIVERSAL A IA ===
+  // === 9. CONSULTA A IA Y ENVÍO DE MENSAJES ===
   async function consultarIA() {
     const apiKeyActual = obtenerApiKeyActual();
     if (!apiKeyActual) {
@@ -585,7 +586,7 @@
     }
   }
 
-  // === MENÚ LATERAL Y FORMULARIOS ===
+  // === 10. PANELES LATERALES, FORMULARIOS Y AYUDA ===
   function renderizarListaAgentes() {
     const container = document.getElementById("agents-list");
     container.innerHTML = "";
@@ -632,7 +633,6 @@
     document.getElementById("ag-name").value = ag.name || "";
     document.getElementById("ag-role").value = ag.role || "";
     document.getElementById("ag-personality").value = ag.personality || "";
-    document.getElementById("ag-fish-id").value = ag.fishId || "";
     document.getElementById("ag-visual-mode").value = ag.visualMode || "vn";
     aplicarTemaFondo(ag.bgTheme || "azul");
     actualizarPrevisualizacion();
@@ -713,7 +713,7 @@
     });
   }
 
-  // === EVENTOS ===
+  // === 11. EVENTOS ===
   document.getElementById("btn-menu").addEventListener("click", abrirMenu);
   if (helpBtnEl) helpBtnEl.addEventListener("click", abrirAyuda);
   if (closeHelpBtnEl) closeHelpBtnEl.addEventListener("click", cerrarAyuda);
@@ -783,7 +783,6 @@
     ag.name = document.getElementById("ag-name").value.trim() || "Agente";
     ag.role = document.getElementById("ag-role").value.trim();
     ag.personality = document.getElementById("ag-personality").value.trim();
-    ag.fishId = document.getElementById("ag-fish-id").value.trim();
     guardarAgentes();
     await cargarVisualesAgente();
     renderizarListaAgentes();
@@ -929,6 +928,7 @@
     }
   }, 4200);
 
+  // === 12. ARRANQUE INICIAL ===
   (async function start() {
     await initDB();
     cargarDatos();
