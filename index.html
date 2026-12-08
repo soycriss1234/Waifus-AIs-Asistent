@@ -16,10 +16,15 @@
 
   <div class="app" id="main-app">
     <div class="top-bar">
-      <button type="button" class="btn" id="btn-menu" title="Menú principal">
-        <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-        <span>Menú</span>
-      </button>
+      <div class="top-left-actions">
+        <button type="button" class="btn" id="btn-menu" title="Menú principal">
+          <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          <span>Menú</span>
+        </button>
+        <button type="button" class="btn btn-help-inline" id="btn-help" title="Ayuda y advertencia de API Keys" aria-label="Ayuda">
+          <span>?</span>
+        </button>
+      </div>
       <div class="top-actions">
         <button type="button" class="btn" id="btn-new-chat" title="Iniciar nuevo chat">
           <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
@@ -174,46 +179,7 @@
             <span class="hint">Si solo subes "Neutral", el agente usará esa como imagen fija.</span>
             <button type="button" class="btn btn-sm" id="btn-reset-sprites" style="margin-top:6px;">Restaurar imágenes de fábrica</button>
           </div>
-                   <div class="help-bar">
-            <button type="button" class="btn btn-sm" id="btn-toggle-help" aria-expanded="false" aria-controls="help-keys-box">
-              Ayuda
-            </button>
-            <span class="hint" id="ia-key-status"></span>
-          </div>
 
-          <div class="help-box" id="help-keys-box" hidden>
-            <div class="help-section">
-              <h4>1. Cómo poner tus API Keys (IA y Fish Audio)</h4>
-              <p><strong>Qué SÍ hacer:</strong></p>
-              <ul>
-                <li>Elige tu proveedor (por ejemplo Gemini) y pega tu API Key en <em>API Key (solo en este dispositivo)</em>.</li>
-                <li>Si usas voz de Fish Audio, activa <em>Fish Audio API</em> y pega tu <em>Fish Audio API Key</em> (y su ID de voz si usas uno).</li>
-                <li>Toca <em>Guardar configuración de IA</em> y usa <em>Borrar</em> si pruebas en otro dispositivo.</li>
-              </ul>
-              <p><strong>Qué NO hacer:</strong></p>
-              <ul>
-                <li>No dejes tus claves guardadas en teléfonos o computadoras prestadas/compartidas.</li>
-                <li>No compartas capturas ni pegues tus claves en chats o repositorios públicos.</li>
-                <li>No asumas que quedan cifradas: se guardan en el <em>localStorage</em> de este navegador.</li>
-              </ul>
-            </div>
-
-            <div class="help-section">
-              <h4>2. Cómo poner tu avatar 2D (Novela Visual)</h4>
-              <p><strong>Qué SÍ hacer:</strong></p>
-              <ul>
-                <li>Abre el menú lateral, ve a la pestaña <em>Avatar</em> y selecciona <em>Novela Visual (Sprites 2D)</em>.</li>
-                <li>Elige la emoción en el selector (empieza por <em>Neutral (Principal)</em>), toca <em>Subir</em> y revisa la previsualización.</li>
-                <li>Toca <em>Guardar cambios del agente</em> para conservar tu perfil.</li>
-              </ul>
-              <p><strong>Qué NO hacer:</strong></p>
-              <ul>
-                <li>No subas imágenes gigantes sin necesidad si el dispositivo va justo de memoria.</li>
-                <li>No esperes animaciones 2D continuas o 3D todavía si aún no cargas esos modos futuros.</li>
-              </ul>
-            </div>
-          </div>
-          
           <button type="button" class="btn btn-send full-width" id="btn-save-agent">Guardar cambios del agente</button>
         </section>
 
@@ -260,7 +226,7 @@
 
           <div class="field">
             <label for="cfg-model">Modelo</label>
-            <input id="cfg-model" type="text" placeholder="gemini-2.5-flash">
+            <input id="cfg-model" type="text" placeholder="gemini-3.5-lite">
           </div>
 
           <div class="field">
@@ -304,89 +270,68 @@
     </aside>
   </div>
 
-  <div id="closed-screen">
-    <p>Sesión cerrada para ahorrar recursos.</p>
-    <button type="button" class="btn btn-send" id="btn-reabrir">Volver a abrir</button>
-  </div>
-
-  <script src="app.js"></script>
-
-  <!-- BOTÓN LATERAL FIJO DE AYUDA -->
-  <button type="button" class="help-side-btn" id="btn-side-help" title="Guía rápida de Ayuda" aria-label="Abrir guía de ayuda">
-    <span>Ayuda</span>
-  </button>
-
-  <!-- PANEL LATERAL DE AYUDA (IMÁGENES + VIDEOS + QUÉ HACER Y QUÉ NO) -->
+  <!-- PANEL LATERAL DE AYUDA -->
   <div class="help-backdrop" id="help-backdrop" hidden>
     <aside class="help-drawer" id="help-drawer" role="dialog" aria-modal="true" aria-labelledby="help-drawer-title">
       <div class="drawer-header">
-        <h2 id="help-drawer-title">Guía de Ayuda</h2>
+        <h2 id="help-drawer-title">Ayuda</h2>
         <button type="button" class="btn btn-icon" id="btn-close-help" title="Cerrar ayuda">
           <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
 
       <div class="drawer-body help-drawer-body">
-        <!-- SECCIÓN 1: API KEYS (IA Y FISH AUDIO) -->
+        <div class="help-warning">
+          <strong>Advertencia importante:</strong> No compartas tus API keys con nadie, no las publiques ni las dejes guardadas en dispositivos prestados o compartidos. Cada clave se guarda solo en el navegador de este dispositivo.
+        </div>
+
         <section class="help-card">
           <h3>1. Cómo poner tus API Keys (IA y Fish Audio)</h3>
-          <img class="help-img" src="ayuda-apikey.png" alt="Ejemplo de dónde pegar la API Key en IA y Voz">
-          <span class="hint">Coloca tu imagen <code>ayuda-apikey.png</code> en la carpeta del proyecto (o cambia su ruta).</span>
-
+          <img class="help-img" src="ayuda-apikey.png" alt="Guía para colocar las API keys">
           <p><strong>Qué SÍ hacer:</strong></p>
           <ul>
-            <li>Abre <strong>Menú → IA y Voz</strong>, elige tu proveedor (por ejemplo Gemini) y pega tu API Key en este dispositivo.</li>
-            <li>Si usas voz con Fish Audio, activa <strong>Fish Audio API</strong> y pega tu clave y el ID de voz.</li>
-            <li>Toca <strong>Guardar configuración de IA</strong> y usa <strong>Borrar</strong> si pruebas en un equipo prestado.</li>
+            <li>Abre <strong>Menú → IA y Voz</strong>, elige tu proveedor y pega tu API key en este equipo.</li>
+            <li>Si usas Fish Audio, activa <strong>Fish Audio API</strong> y pega tu clave y el Reference ID.</li>
+            <li>Toca <strong>Guardar configuración de IA</strong> y usa <strong>Borrar</strong> si pruebas en otro dispositivo.</li>
           </ul>
-
           <p><strong>Qué NO hacer:</strong></p>
           <ul>
-            <li>No dejes tus claves guardadas en celulares o PCs compartidos/prestados.</li>
-            <li>No subas tus claves a GitHub ni las muestres en capturas o transmisiones.</li>
-            <li>No asumas que se cifran: quedan guardadas en el <code>localStorage</code> de este navegador.</li>
+            <li>No compartas tus claves en chats, capturas de pantalla ni repositorios.</li>
+            <li>No dejes tu clave guardada en navegadores o equipos ajenos.</li>
           </ul>
-
           <div class="help-links">
-            <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer" class="btn btn-sm">
-              Obtener clave en Google AI Studio
-            </a>
-            <!-- Cambia este enlace por tu video tutorial favorito cuando gustes -->
-            <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" class="btn btn-sm">
-              Ver video: Configurar API Key
-            </a>
+            <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer" class="btn btn-sm">Google AI Studio</a>
+            <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" class="btn btn-sm">Video guía API Key</a>
           </div>
         </section>
 
-        <!-- SECCIÓN 2: AVATAR 2D (NOVELA VISUAL) -->
         <section class="help-card">
           <h3>2. Cómo poner tu avatar 2D (Novela Visual)</h3>
-          <img class="help-img" src="ayuda-avatar.png" alt="Ejemplo de cómo subir sprites por emoción en Avatar">
-          <span class="hint">Coloca tu imagen <code>ayuda-avatar.png</code> en la carpeta del proyecto (o cambia su ruta).</span>
-
+          <img class="help-img" src="ayuda-avatar.png" alt="Guía para subir imágenes del avatar 2D">
           <p><strong>Qué SÍ hacer:</strong></p>
           <ul>
-            <li>Ve a <strong>Menú → Avatar</strong> y mantén el modo <strong>Novela Visual (Sprites 2D)</strong>.</li>
-            <li>Selecciona la emoción (empieza por <strong>Neutral (Principal)</strong>), pulsa <strong>Subir</strong> y revisa la vista previa.</li>
-            <li>Guarda los cambios del agente para aplicar tu diseño.</li>
+            <li>Ve a <strong>Menú → Avatar</strong> y deja el modo en <strong>Novela Visual (Sprites 2D)</strong>.</li>
+            <li>Selecciona la emoción (empieza por <strong>Neutral</strong>), toca <strong>Subir</strong> y revisa la vista previa.</li>
+            <li>Guarda los cambios del agente para aplicar tu avatar.</li>
           </ul>
-
           <p><strong>Qué NO hacer:</strong></p>
           <ul>
-            <li>No subas imágenes demasiado pesadas si notas lentitud en el teléfono.</li>
-            <li>No esperes aún animaciones 2D continuas o modelos 3D hasta activar esos módulos más adelante.</li>
+            <li>No subas archivos pesados si notas lentitud en el teléfono.</li>
+            <li>No esperes aún animaciones 2D continuas ni modelos 3D hasta activar esos módulos más adelante.</li>
           </ul>
-
           <div class="help-links">
-            <!-- Cambia este enlace por tu video tutorial de sprites / novela visual -->
-            <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" class="btn btn-sm">
-              Ver video: Personalizar avatar 2D
-            </a>
+            <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" class="btn btn-sm">Video guía Avatar 2D</a>
           </div>
         </section>
       </div>
     </aside>
   </div>
-  
+
+  <div id="closed-screen">
+    <p>Sesión cerrada para ahorrar recursos.</p>
+    <button type="button" class="btn btn-send" id="btn-reabrir">Volver a abrir</button>
+  </div>
+
+  <script src="app.js"></script>
 </body>
 </html>
